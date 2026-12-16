@@ -1,0 +1,1383 @@
+import { useState, type FormEvent } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Eye,
+  EyeOff,
+  Layers,
+  Lock,
+  Mail,
+  Sparkles,
+  User,
+} from 'lucide-react';
+import {
+  buildOnboardingPreview,
+  ENVIRONMENTS,
+  getGuidanceStyleLabel,
+  type GuidanceStyle,
+  type MentorAction,
+  type PublicUser,
+} from '../../shared/types';
+import { BiblicalEnvironment } from '../components/BiblicalEnvironment';
+import type { LegalDocType } from '../components/LegalModal';
+import { MentorAvatar } from '../components/MentorAvatar';
+import {
+  GoldFlourish,
+  ParchmentSheet,
+  StorybookIcon,
+  StorybookSpeechBubble,
+  TopBrandBar,
+  type StorybookIconName,
+} from '../components/SanctuaryThemeKit';
+import { api, ApiError } from '../services/api';
+import {
+  getAuthRedirectUrl,
+  isSupabaseClientConfigured,
+  supabase,
+} from '../services/supabaseClient';
+
+type AuthView = 'welcome' | 'signin' | 'signup' | 'forgot' | 'verify';
+
+const GOAL_OPTIONS: Array<{
+  value: string;
+  label: string;
+  icon: StorybookIconName;
+  reaction: string;
+}> = [
+  {
+    value: 'Understand the Bible better',
+    label: 'Understand the Bible better',
+    icon: 'bible_glow',
+    reaction: "That's a meaningful place to begin.",
+  },
+  {
+    value: 'Grow closer to God',
+    label: 'Grow closer to God',
+    icon: 'sprout',
+    reaction: "I'm honored to walk alongside you.",
+  },
+  {
+    value: 'Find peace and encouragement',
+    label: 'Find peace and encouragement',
+    icon: 'dove',
+    reaction: "You're in a calm, unhurried place.",
+  },
+  {
+    value: 'Strengthen my prayer life',
+    label: 'Strengthen my prayer life',
+    icon: 'praying_hands',
+    reaction: 'We can practice simple, honest prayer together.',
+  },
+  {
+    value: 'Find biblical wisdom for everyday decisions',
+    label: 'Find biblical wisdom',
+    icon: 'crown',
+    reaction: 'Scripture brings timeless clarity to daily life.',
+  },
+  {
+    value: 'Explore Christianity and faith',
+    label: 'Explore Christianity',
+    icon: 'sunrise_cross',
+    reaction: 'Every honest question is welcome here.',
+  },
+];
+
+const FRICTION_OPTIONS: Array<{
+  value: string;
+  icon: StorybookIconName;
+}> = [
+  { value: 'Stress and uncertainty', icon: 'cairn_stones' },
+  { value: 'Fear and overthinking', icon: 'storm_cloud' },
+  { value: 'Forgiveness and relationships', icon: 'olive_branch' },
+  { value: 'Finding purpose and direction', icon: 'signpost' },
+  { value: 'Doubts and questions about faith', icon: 'question_bible' },
+  { value: 'Staying consistent with prayer and Scripture', icon: 'praying_hands' },
+];
+
+const STYLE_OPTIONS: Array<{
+  id: GuidanceStyle;
+  title: string;
+  subtitle: string;
+  icon: StorybookIconName;
+}> = [
+  {
+    id: 'gentle',
+    title: 'Gentle Companion',
+    subtitle: 'Warm, compassionate and reassuring',
+    icon: 'heart',
+  },
+  {
+    id: 'teacher',
+    title: 'Biblical Teacher',
+    subtitle: 'Clear, knowledgeable and practical',
+    icon: 'bible_glow',
+  },
+  {
+    id: 'direct',
+    title: 'Direct Wisdom',
+    subtitle: 'Thoughtful, honest and growth-focused',
+    icon: 'compass',
+  },
+];
+
+export function AuthFlowScreen({
+  devFeaturesEnabled,
+  testingAccessEnabled = false,
+  onAuthenticated,
+  onOpenLegal,
+}: {
+  devFeaturesEnabled: boolean;
+  testingAccessEnabled?: boolean;
+  onAuthenticated: (user: PublicUser, devVerifyToken?: string) => void;
+  onOpenLegal: (doc: LegalDocType) => void;
+}) {
+  const [view, setView] = useState<AuthView>('welcome');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [resetRequested, setResetRequested] = useState(false);
+  const [verifyToken, setVerifyToken] = useState('');
+  const [pendingConfirmEmail, setPendingConfirmEmail] = useState<string | null>(null);
+
+  const usingSupabase = isSupabaseClientConfigured();
+  const gardenEnv = ENVIRONMENTS[0];
+
+  const handleSignIn = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+    setBusy(true);
+    try {
+      if (usingSupabase && supabase) {
+        const { error: authErr } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (authErr) {
+          setError(authErr.message);
+          return;
+        }
+        const sessionRes = await api.getSession();
+        if (!sessionRes.authenticated || !sessionRes.user) {
+          setError('Unable to load your profile session. Please try again.');
+          return;
+        }
+        onAuthenticated(sessionRes.user);
+        return;
+      }
+
+      const res = await api.signIn({ email, password });
+      onAuthenticated(res.user);
+    } catch (err) {
+      if (testingAccessEnabled && !usingSupabase) {
+        try {
+          const fallback = await api.testerSignIn();
+          onAuthenticated(fallback.user);
+          return;
+        } catch {
+          // Fall through to error display
+        }
+      }
+      setError(err instanceof ApiError ? err.message : 'Unable to sign in right now.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSignUp = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+
+    if (testingAccessEnabled && !usingSupabase && (!email.trim() || !password)) {
+      await handleTesterEntry();
+      return;
+    }
+
+    if (name.trim().length < 2) {
+      setError('Please enter your name (at least 2 characters).');
+      return;
+    }
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters long.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    if (!acceptedTerms) {
+      setError('Please agree to the Terms of Use and Privacy Policy to continue.');
+      return;
+    }
+    setBusy(true);
+    try {
+      if (usingSupabase && supabase) {
+        const { data, error: signUpErr } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            data: { name: name.trim() },
+            emailRedirectTo: getAuthRedirectUrl('/'),
+          },
+        });
+        if (signUpErr) {
+          setError(signUpErr.message);
+          return;
+        }
+        if (data.session) {
+          const sessionRes = await api.getSession();
+          if (sessionRes.authenticated && sessionRes.user) {
+            onAuthenticated(sessionRes.user);
+            return;
+          }
+        }
+        setPendingConfirmEmail(email.trim());
+        setInfo(
+          'We sent a confirmation link to your email. Please confirm your address, then sign in.'
+        );
+        setView('verify');
+        return;
+      }
+
+      const res = await api.signUp({ name, email, password, acceptedTerms });
+      onAuthenticated(res.user, res.devVerificationToken);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to create your account.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!usingSupabase || !supabase) return;
+    const targetEmail = (pendingConfirmEmail || email).trim();
+    if (!targetEmail) {
+      setError('Enter your email address first.');
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const { error: resendErr } = await supabase.auth.resend({
+        type: 'signup',
+        email: targetEmail,
+        options: { emailRedirectTo: getAuthRedirectUrl('/') },
+      });
+      if (resendErr) {
+        setError(resendErr.message);
+      } else {
+        setInfo(`Confirmation email resent to ${targetEmail}.`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleTesterEntry = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await api.testerSignIn();
+      onAuthenticated(res.user);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to open testing preview right now.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDemoLogin = async (demoEmail: 'alex@example.com' | 'sam@example.com') => {
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await api.demoSignIn(demoEmail);
+      onAuthenticated(res.user);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to open demo account.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleForgotSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+    setBusy(true);
+    try {
+      if (usingSupabase && supabase) {
+        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: getAuthRedirectUrl('/auth/reset-password'),
+        });
+        if (resetErr) {
+          setError(resetErr.message);
+          return;
+        }
+        setResetRequested(true);
+        setInfo(
+          'If an account exists for that email address, password reset instructions have been sent.'
+        );
+        return;
+      }
+
+      const res = await api.forgotPassword(email);
+      setResetRequested(true);
+      setInfo(res.message);
+      if (res.devResetToken) setResetToken(res.devResetToken);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to process request.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResetSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+    if (newPassword.length < 8) {
+      setError('New password must be at least 8 characters long.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await api.resetPassword(resetToken, newPassword);
+      setInfo(res.message);
+      setView('signin');
+      setPassword('');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to reset password.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVerifySubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await api.verifyEmail(verifyToken);
+      onAuthenticated(res.user);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to verify email.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const mentorAction: MentorAction =
+    view === 'welcome' ? 'teach' : view === 'signin' ? 'approve' : 'open_hand';
+
+  return (
+    <div className="relative min-h-screen w-full overflow-x-hidden">
+      <BiblicalEnvironment
+        environment={gardenEnv}
+        animationsEnabled={true}
+        reducedMotion={false}
+        fixedBackdrop={true}
+      />
+
+      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-screen w-full max-w-[460px] flex-col justify-between px-4 py-4 sm:max-w-[500px] sm:py-6">
+        <TopBrandBar
+          leftSlot={
+            view !== 'welcome' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setView('welcome');
+                  setError(null);
+                  setInfo(null);
+                }}
+                aria-label="Back to welcome"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#1E2618]/65 text-white backdrop-blur-sm hover:bg-[#1E2618]/85"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+            ) : undefined
+          }
+        />
+
+        {/* Mentor rising seamlessly out of the top edge of the cream parchment sheet */}
+        <div className="mt-auto flex flex-col items-center pt-2">
+          <div className="relative z-10 -mb-6 flex justify-center sm:-mb-7">
+            <MentorAvatar
+              action={mentorAction}
+              reducedMotion={false}
+              size="stage"
+              className="w-52 sm:w-60"
+            />
+          </div>
+
+          <ParchmentSheet className="z-20 w-full">
+            {view === 'welcome' && (
+              <div className="space-y-5 text-center">
+                <div className="px-4">
+                  <h1 className="font-serif text-[32px] font-bold leading-[1.12] tracking-tight text-[#1D1810] sm:text-4xl">
+                    Find peace.
+                    <br />
+                    Grow in faith.
+                  </h1>
+                  <GoldFlourish className="mt-2.5 w-36" />
+                  <p className="mt-3 text-[15px] leading-relaxed text-[#3A3224]">
+                    Explore Scripture, prayer, and guided reflection with your personal AI Bible companion.
+                  </p>
+                </div>
+
+                <div className="space-y-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('signup');
+                      setError(null);
+                    }}
+                    className="btn-gold-gloss flex h-13 w-full items-center justify-center gap-2 rounded-full px-6 text-base font-bold transition-all"
+                  >
+                    <span>Get started</span>
+                    <ArrowRight className="h-5 w-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('signin');
+                      setError(null);
+                    }}
+                    className="btn-cream-outline flex h-13 w-full items-center justify-center rounded-full px-6 text-base font-semibold transition-all"
+                  >
+                    I have an account
+                  </button>
+                </div>
+
+                {error && (
+                  <div
+                    role="alert"
+                    className="rounded-2xl border border-amber-700/35 bg-amber-100/90 px-4 py-2.5 text-xs font-medium text-amber-950"
+                  >
+                    {error}
+                  </div>
+                )}
+
+                {testingAccessEnabled && (
+                  <div className="border-t border-[#D8C9A4] pt-3.5">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleTesterEntry}
+                      className="parchment-tile flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl px-4 py-2 text-left disabled:opacity-60"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FCE5A6] text-[#8C570A]">
+                          <Sparkles className="h-4 w-4" />
+                        </span>
+                        <div>
+                          <p className="text-xs font-bold text-[#1D1810]">
+                            {busy ? 'Opening sanctuary...' : 'Instant preview · All premium unlocked'}
+                          </p>
+                          <p className="text-[11px] text-[#5C4E38]">
+                            Try live voice, guided Bible studies &amp; journal right away
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-[#8C570A]" />
+                    </button>
+                  </div>
+                )}
+
+                {!testingAccessEnabled && devFeaturesEnabled && (
+                  <div className="border-t border-[#D8C9A4] pt-4 text-left">
+                    <p className="text-center text-[11px] font-medium text-[#6A6048]">
+                      Development preview accounts
+                    </p>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleDemoLogin('alex@example.com')}
+                        className="parchment-tile flex min-h-[46px] flex-col justify-center rounded-2xl px-3 py-1.5 text-left"
+                      >
+                        <span className="text-xs font-bold text-[#1D1810]">Alex (Subscribed)</span>
+                        <span className="text-[11px] text-[#665E4B]">alex@example.com</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleDemoLogin('sam@example.com')}
+                        className="parchment-tile flex min-h-[46px] flex-col justify-center rounded-2xl px-3 py-1.5 text-left"
+                      >
+                        <span className="text-xs font-bold text-[#1D1810]">Sam (Unsubscribed)</span>
+                        <span className="text-[11px] text-[#665E4B]">sam@example.com</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {view === 'signin' && (
+              <form onSubmit={handleSignIn} className="space-y-4">
+                <div className="px-4 text-center">
+                  <h1 className="font-serif text-3xl font-bold text-[#1D1810]">Welcome back</h1>
+                  <GoldFlourish className="mt-1.5 w-32" />
+                  <p className="mt-2 text-sm text-[#3E3628]">
+                    Sign in to continue your faith journey.
+                  </p>
+                </div>
+
+                {error && (
+                  <div
+                    role="alert"
+                    className="rounded-2xl border border-amber-700/35 bg-amber-100/90 px-4 py-2.5 text-xs font-medium text-amber-950"
+                  >
+                    {error}
+                  </div>
+                )}
+                {info && (
+                  <div className="rounded-2xl border border-[#7A8F58]/50 bg-[#EEF4E1] px-4 py-2.5 text-xs font-medium text-[#2A3A1B]">
+                    {info}
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B6349]" />
+                    <input
+                      id="signin-email"
+                      type={testingAccessEnabled ? 'text' : 'email'}
+                      required={!testingAccessEnabled}
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder={
+                        testingAccessEnabled ? 'Email (optional while testing)' : 'Email address'
+                      }
+                      aria-label="Email address"
+                      className="parchment-input h-12 w-full rounded-full pl-11 pr-4 text-sm"
+                    />
+                  </div>
+
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B6349]" />
+                    <input
+                      id="signin-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required={!testingAccessEnabled}
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={
+                        testingAccessEnabled ? 'Password (optional while testing)' : 'Password'
+                      }
+                      aria-label="Password"
+                      className="parchment-input h-12 w-full rounded-full pl-11 pr-12 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#6B6349] hover:text-[#1D1810]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between px-1 text-xs">
+                    {!usingSupabase ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setView('verify');
+                          setError(null);
+                        }}
+                        className="min-h-[36px] text-[#5B543E] underline underline-offset-2 hover:text-[#1D1810]"
+                      >
+                        Verify email code
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setView('forgot');
+                        setResetRequested(false);
+                        setError(null);
+                        setInfo(null);
+                      }}
+                      className="min-h-[36px] font-medium text-[#1D1810] underline underline-offset-2"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="btn-gold-gloss flex h-13 w-full items-center justify-center gap-2 rounded-full text-base font-bold disabled:opacity-60"
+                >
+                  <span>{busy ? 'Signing in...' : 'Sign in'}</span>
+                  <ArrowRight className="h-5 w-5" />
+                </button>
+
+                <p className="border-t border-[#DECFA8] pt-3 text-center text-sm text-[#3E3628]">
+                  Don&apos;t have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('signup');
+                      setError(null);
+                    }}
+                    className="font-bold text-[#1D1810] underline underline-offset-2"
+                  >
+                    Sign up
+                  </button>
+                </p>
+              </form>
+            )}
+
+            {view === 'signup' && (
+              <form onSubmit={handleSignUp} className="space-y-3.5">
+                <div className="px-4 text-center">
+                  <h1 className="font-serif text-[28px] font-bold leading-tight text-[#1D1810] sm:text-3xl">
+                    Create your account
+                  </h1>
+                  <GoldFlourish className="mt-1.5 w-36" />
+                  <p className="mt-1.5 text-sm text-[#3E3628]">
+                    Start your Bible voice journey today.
+                  </p>
+                </div>
+
+                {error && (
+                  <div
+                    role="alert"
+                    className="rounded-2xl border border-amber-700/35 bg-amber-100/90 px-4 py-2.5 text-xs font-medium text-amber-950"
+                  >
+                    {error}
+                  </div>
+                )}
+
+                <div className="space-y-2.5">
+                  <div className="relative">
+                    <User className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B6349]" />
+                    <input
+                      id="signup-name"
+                      type="text"
+                      required={!testingAccessEnabled}
+                      autoComplete="name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Full name"
+                      aria-label="Full name"
+                      className="parchment-input h-12 w-full rounded-full pl-11 pr-4 text-sm"
+                    />
+                  </div>
+
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B6349]" />
+                    <input
+                      id="signup-email"
+                      type="email"
+                      required={!testingAccessEnabled}
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="Email"
+                      aria-label="Email"
+                      className="parchment-input h-12 w-full rounded-full pl-11 pr-4 text-sm"
+                    />
+                  </div>
+
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B6349]" />
+                    <input
+                      id="signup-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required={!testingAccessEnabled}
+                      minLength={testingAccessEnabled ? undefined : 8}
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Password (min. 8 characters)"
+                      aria-label="Password"
+                      className="parchment-input h-12 w-full rounded-full pl-11 pr-12 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#6B6349]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B6349]" />
+                    <input
+                      id="signup-confirm"
+                      type={showPassword ? 'text' : 'password'}
+                      required={!testingAccessEnabled}
+                      minLength={testingAccessEnabled ? undefined : 8}
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm password"
+                      aria-label="Confirm password"
+                      className="parchment-input h-12 w-full rounded-full pl-11 pr-4 text-sm"
+                    />
+                  </div>
+
+                  <label className="flex min-h-[42px] cursor-pointer items-center justify-center gap-2.5 pt-0.5 text-xs text-[#2B2418]">
+                    <input
+                      type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={(e) => setAcceptedTerms(e.target.checked)}
+                      className="h-4 w-4 rounded border-[#6B6349] accent-[#D99216]"
+                    />
+                    <span>
+                      I agree to the{' '}
+                      <button
+                        type="button"
+                        onClick={() => onOpenLegal('terms')}
+                        className="font-semibold underline underline-offset-2"
+                      >
+                        Terms
+                      </button>{' '}
+                      &amp;{' '}
+                      <button
+                        type="button"
+                        onClick={() => onOpenLegal('privacy')}
+                        className="font-semibold underline underline-offset-2"
+                      >
+                        Privacy Policy
+                      </button>
+                    </span>
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="btn-gold-gloss flex h-13 w-full items-center justify-center gap-2 rounded-full text-base font-bold disabled:opacity-60"
+                >
+                  <span>{busy ? 'Creating account...' : 'Create account'}</span>
+                  <ArrowRight className="h-5 w-5" />
+                </button>
+
+                <p className="pt-1 text-center text-sm text-[#3E3628]">
+                  Already have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('signin');
+                      setError(null);
+                    }}
+                    className="font-bold text-[#1D1810] underline underline-offset-2"
+                  >
+                    Sign in
+                  </button>
+                </p>
+              </form>
+            )}
+
+            {view === 'forgot' && (
+              <div className="space-y-4">
+                <div className="px-4 text-center">
+                  <h1 className="font-serif text-2xl font-bold text-[#1D1810]">Reset password</h1>
+                  <GoldFlourish className="mt-1.5 w-28" />
+                </div>
+
+                {error && (
+                  <div
+                    role="alert"
+                    className="rounded-2xl border border-amber-700/35 bg-amber-100/90 px-4 py-2.5 text-xs text-amber-950"
+                  >
+                    {error}
+                  </div>
+                )}
+                {info && (
+                  <div className="rounded-2xl border border-[#7A8F58]/50 bg-[#EEF4E1] px-4 py-2.5 text-xs text-[#2A3A1B]">
+                    {info}
+                  </div>
+                )}
+
+                {!resetRequested ? (
+                  <form onSubmit={handleForgotSubmit} className="space-y-3">
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="Email address"
+                      aria-label="Email address"
+                      className="parchment-input h-12 w-full rounded-full px-4 text-sm"
+                    />
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="btn-gold-gloss h-12 w-full rounded-full text-sm font-bold disabled:opacity-60"
+                    >
+                      {busy ? 'Sending...' : 'Request reset instructions'}
+                    </button>
+                  </form>
+                ) : usingSupabase ? (
+                  <div className="space-y-3 text-center text-xs text-[#3E3628]">
+                    <p>
+                      Open the reset link sent to your email to choose a new password.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setResetRequested(false)}
+                      className="btn-cream-outline h-11 w-full rounded-full text-xs font-bold"
+                    >
+                      Send to a different email
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleResetSubmit} className="space-y-3">
+                    <input
+                      type="text"
+                      required
+                      value={resetToken}
+                      onChange={(e) => setResetToken(e.target.value)}
+                      placeholder="Reset code"
+                      aria-label="Reset code"
+                      className="parchment-input h-12 w-full rounded-full px-4 text-sm"
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="New password (min. 8 characters)"
+                      aria-label="New password"
+                      className="parchment-input h-12 w-full rounded-full px-4 text-sm"
+                    />
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="btn-gold-gloss h-12 w-full rounded-full text-sm font-bold disabled:opacity-60"
+                    >
+                      {busy ? 'Updating...' : 'Update password'}
+                    </button>
+                  </form>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setView('signin')}
+                  className="w-full text-center text-sm font-medium text-[#3E3628] underline underline-offset-2"
+                >
+                  Return to sign in
+                </button>
+              </div>
+            )}
+
+            {view === 'verify' && (
+              usingSupabase ? (
+                <div className="space-y-4">
+                  <div className="px-4 text-center">
+                    <h1 className="font-serif text-2xl font-bold text-[#1D1810]">Check your email</h1>
+                    <GoldFlourish className="mt-1.5 w-28" />
+                  </div>
+                  {error && (
+                    <div
+                      role="alert"
+                      className="rounded-2xl border border-amber-700/35 bg-amber-100/90 px-4 py-2.5 text-xs text-amber-950"
+                    >
+                      {error}
+                    </div>
+                  )}
+                  {info && (
+                    <div className="rounded-2xl border border-[#7A8F58]/50 bg-[#EEF4E1] px-4 py-2.5 text-xs text-[#2A3A1B]">
+                      {info}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleResendConfirmation()}
+                    className="btn-cream-outline h-11 w-full rounded-full text-xs font-bold disabled:opacity-60"
+                  >
+                    {busy ? 'Sending...' : 'Resend confirmation email'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('signin');
+                      setError(null);
+                    }}
+                    className="btn-gold-gloss h-12 w-full rounded-full text-sm font-bold"
+                  >
+                    Continue to sign in
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleVerifySubmit} className="space-y-4">
+                  <div className="px-4 text-center">
+                    <h1 className="font-serif text-2xl font-bold text-[#1D1810]">Verify email</h1>
+                    <GoldFlourish className="mt-1.5 w-28" />
+                  </div>
+                  {error && (
+                    <div
+                      role="alert"
+                      className="rounded-2xl border border-amber-700/35 bg-amber-100/90 px-4 py-2.5 text-xs text-amber-950"
+                    >
+                      {error}
+                    </div>
+                  )}
+                  <input
+                    type="text"
+                    required
+                    value={verifyToken}
+                    onChange={(e) => setVerifyToken(e.target.value)}
+                    placeholder="Paste verification code"
+                    aria-label="Verification code"
+                    className="parchment-input h-12 w-full rounded-full px-4 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="btn-gold-gloss h-12 w-full rounded-full text-sm font-bold"
+                  >
+                    {busy ? 'Verifying...' : 'Verify email'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setView('signin')}
+                    className="w-full text-center text-sm font-medium text-[#3E3628] underline underline-offset-2"
+                  >
+                    Back to sign in
+                  </button>
+                </form>
+              )
+            )}
+          </ParchmentSheet>
+
+          {/* Crisp white Terms | Privacy footer over olive grounding scrim */}
+          <div className="mt-4 flex items-center justify-center gap-3 text-xs font-medium text-[#F6EFDF]/95">
+            <button
+              type="button"
+              onClick={() => onOpenLegal('terms')}
+              className="min-h-[36px] px-2 underline underline-offset-4 hover:text-white"
+            >
+              Terms
+            </button>
+            <span aria-hidden="true" className="opacity-65">
+              |
+            </span>
+            <button
+              type="button"
+              onClick={() => onOpenLegal('privacy')}
+              className="min-h-[36px] px-2 underline underline-offset-4 hover:text-white"
+            >
+              Privacy
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function OnboardingScreens({
+  user,
+  onCompleted,
+}: {
+  user: PublicUser;
+  onCompleted: (updatedUser: PublicUser) => void;
+}) {
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [goal, setGoal] = useState(user.onboarding.goal || 'Understand the Bible better');
+  const [friction, setFriction] = useState(user.onboarding.friction || 'Stress and uncertainty');
+  const [guidanceStyle, setGuidanceStyle] = useState<GuidanceStyle>(
+    user.onboarding.guidanceStyle || 'teacher'
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const firstName = user.name.trim().split(/\s+/)[0] || 'friend';
+  const gardenEnv = ENVIRONMENTS[0];
+  const selectedGoalObj = GOAL_OPTIONS.find((g) => g.value === goal);
+
+  const mentorAction: MentorAction =
+    step === 1
+      ? 'thoughtful'
+      : step === 2
+        ? 'lean_in'
+        : step === 3
+          ? 'teach'
+          : 'open_hand';
+
+  const speechBubble =
+    step === 1
+      ? selectedGoalObj?.reaction || "That's a meaningful place to begin."
+      : step === 2
+        ? "You don't need to have everything figured out."
+        : step === 4
+          ? "I'm ready to walk through Scripture with you."
+          : null;
+
+  const handleComplete = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await api.saveOnboarding({
+        goal: goal || 'Understand the Bible better',
+        friction: friction || 'Stress and uncertainty',
+        guidanceStyle,
+        planReady: true,
+        completed: true,
+      });
+      onCompleted(res.user);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to save your preferences.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="relative min-h-screen w-full overflow-x-hidden">
+      <BiblicalEnvironment
+        environment={gardenEnv}
+        animationsEnabled={!user.preferences.reducedMotion}
+        reducedMotion={user.preferences.reducedMotion}
+        fixedBackdrop={true}
+      />
+
+      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-screen w-full max-w-[480px] flex-col justify-between px-4 py-4 sm:max-w-[520px] sm:py-6">
+        <div className="space-y-2">
+          <TopBrandBar
+            leftSlot={
+              step > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3 | 4) : 1))}
+                  aria-label="Previous step"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#1E2618]/65 text-white backdrop-blur-sm hover:bg-[#1E2618]/85"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+              ) : undefined
+            }
+          />
+
+          {/* Step progress pill + 4 sunlit dots */}
+          <div className="flex flex-col items-center gap-1.5">
+            <span className="inline-flex items-center rounded-full bg-[#FCF4E1]/95 px-4 py-1 text-xs font-bold text-[#1D1810] shadow-sm">
+              Step {step} of 4
+            </span>
+            <div className="flex items-center gap-2" aria-hidden="true">
+              {[1, 2, 3, 4].map((n) => (
+                <span
+                  key={n}
+                  className={`h-2.5 w-2.5 rounded-full transition-all ${
+                    n === step
+                      ? 'scale-110 bg-[#F5BA36] ring-2 ring-[#FFF8E2]'
+                      : n < step
+                        ? 'bg-[#D9B664]'
+                        : 'bg-[#FFF8E2]/65'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Mentor + Storybook speech bubble anchored right into top of parchment sheet */}
+        <div className="mt-auto flex flex-col items-center pt-1">
+          <div className="relative z-10 -mb-6 flex w-full items-center justify-center sm:-mb-7">
+            <MentorAvatar
+              action={mentorAction}
+              reducedMotion={user.preferences.reducedMotion}
+              size="stage"
+              className={`w-48 sm:w-56 ${speechBubble ? '-translate-x-10 sm:-translate-x-12' : ''}`}
+            />
+            {speechBubble && (
+              <div className="absolute right-1 top-3 max-w-[185px] sm:right-4 sm:max-w-[205px]">
+                <StorybookSpeechBubble text={speechBubble} tailDirection="left" />
+              </div>
+            )}
+          </div>
+
+          <ParchmentSheet className="z-20 w-full">
+            {error && (
+              <div
+                role="alert"
+                className="mb-3 rounded-2xl border border-amber-700/35 bg-amber-100/90 px-4 py-2.5 text-xs font-medium text-amber-950"
+              >
+                {error}
+              </div>
+            )}
+
+            {/* STEP 1: Spiritual Goal */}
+            {step === 1 && (
+              <div className="space-y-4">
+                <div className="px-4 text-center">
+                  <h1 className="font-serif text-[28px] font-bold leading-[1.14] text-[#1D1810] sm:text-3xl">
+                    What brings you here today?
+                  </h1>
+                  <GoldFlourish className="mt-2 w-36" />
+                  <p className="mt-2 text-sm text-[#3E3628]">Choose your main spiritual goal.</p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  {GOAL_OPTIONS.map((opt) => {
+                    const selected = goal === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setGoal(opt.value)}
+                        aria-pressed={selected}
+                        className={`relative flex min-h-[76px] items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-all ${
+                          selected ? 'parchment-tile-selected' : 'parchment-tile'
+                        }`}
+                      >
+                        <StorybookIcon name={opt.icon} className="h-9 w-9 shrink-0" />
+                        <span className="text-[12.5px] font-bold leading-snug text-[#1D1810]">
+                          {opt.label}
+                        </span>
+                        {selected && (
+                          <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#D99216] text-white shadow">
+                            <Check className="h-3 w-3 stroke-[3]" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!goal}
+                  onClick={() => setStep(2)}
+                  className="btn-gold-gloss flex h-13 w-full items-center justify-center gap-2 rounded-full text-base font-bold disabled:opacity-50"
+                >
+                  <span>Continue</span>
+                  <ArrowRight className="h-5 w-5" />
+                </button>
+              </div>
+            )}
+
+            {/* STEP 2: What is on your heart? */}
+            {step === 2 && (
+              <div className="space-y-4">
+                <div className="px-4 text-center">
+                  <h1 className="font-serif text-[28px] font-bold leading-[1.14] text-[#1D1810] sm:text-3xl">
+                    What is on your heart?
+                  </h1>
+                  <GoldFlourish className="mt-2 w-36" />
+                  <p className="mt-2 text-sm text-[#3E3628]">
+                    We can guide you with what matters most today.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  {FRICTION_OPTIONS.map((opt) => {
+                    const selected = friction === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setFriction(opt.value)}
+                        aria-pressed={selected}
+                        className={`relative flex min-h-[76px] items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-all ${
+                          selected ? 'parchment-tile-selected' : 'parchment-tile'
+                        }`}
+                      >
+                        <StorybookIcon name={opt.icon} className="h-9 w-9 shrink-0" />
+                        <span className="text-[12px] font-bold leading-snug text-[#1D1810]">
+                          {opt.value}
+                        </span>
+                        {selected && (
+                          <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#D99216] text-white shadow">
+                            <Check className="h-3 w-3 stroke-[3]" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!friction}
+                  onClick={() => setStep(3)}
+                  className="btn-gold-gloss flex h-13 w-full items-center justify-center gap-2 rounded-full text-base font-bold disabled:opacity-50"
+                >
+                  <span>Continue</span>
+                  <ArrowRight className="h-5 w-5" />
+                </button>
+              </div>
+            )}
+
+            {/* STEP 3: Guidance Style */}
+            {step === 3 && (
+              <div className="space-y-4">
+                <div className="px-4 text-center">
+                  <h1 className="font-serif text-[28px] font-bold leading-[1.14] text-[#1D1810] sm:text-3xl">
+                    Choose your guidance style
+                  </h1>
+                  <GoldFlourish className="mt-2 w-36" />
+                  <p className="mt-2 text-sm text-[#3E3628]">
+                    How would you like me to talk with you?
+                  </p>
+                </div>
+
+                <div className="space-y-2.5" role="radiogroup" aria-label="Guidance style">
+                  {STYLE_OPTIONS.map((opt) => {
+                    const selected = guidanceStyle === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setGuidanceStyle(opt.id)}
+                        className={`flex min-h-[72px] w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-all ${
+                          selected ? 'parchment-tile-selected' : 'parchment-tile'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FBE7B5]">
+                            <StorybookIcon name={opt.icon} className="h-7 w-7" />
+                          </div>
+                          <div>
+                            <p className="font-serif text-base font-bold text-[#1D1810]">
+                              {opt.title}
+                            </p>
+                            <p className="text-xs text-[#4C4332]">{opt.subtitle}</p>
+                          </div>
+                        </div>
+                        <span
+                          aria-hidden="true"
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
+                            selected ? 'border-[#C98212] bg-white' : 'border-[#8C8365]'
+                          }`}
+                        >
+                          {selected && <span className="h-3 w-3 rounded-full bg-[#D99216]" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Mini circular mentor avatar + personalized sky-cream speech bubble */}
+                <div className="flex items-center gap-3 pt-1">
+                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border-2 border-[#D99216] bg-[#FCE7B1]">
+                    <img
+                      src="/assets/mentor/hero.webp"
+                      alt=""
+                      className="h-full w-full object-cover object-top"
+                    />
+                  </div>
+                  <div className="relative flex-1 rounded-2xl bg-[#DCE8F6] px-3.5 py-2.5 text-xs italic leading-relaxed text-[#1D2430]">
+                    {buildOnboardingPreview({ firstName, goal, guidanceStyle })}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setStep(4)}
+                  className="btn-gold-gloss flex h-13 w-full items-center justify-center gap-2 rounded-full text-base font-bold"
+                >
+                  <span>Continue</span>
+                  <ArrowRight className="h-5 w-5" />
+                </button>
+              </div>
+            )}
+
+            {/* STEP 4: Your Journey Begins */}
+            {step === 4 && (
+              <div className="space-y-5">
+                <div className="px-4 text-center">
+                  <h1 className="font-serif text-[30px] font-bold leading-tight text-[#1D1810]">
+                    Your journey begins
+                  </h1>
+                  <GoldFlourish className="mt-2 w-36" />
+                  <p className="mt-2 text-sm text-[#3E3628]">Here&apos;s your personalized setup.</p>
+                </div>
+
+                <div className="overflow-hidden rounded-2xl border border-[#8E8765] bg-[#FFFDF7]">
+                  <div className="divide-y divide-[#E4D8BA] text-sm">
+                    <div className="flex items-center gap-3 px-3.5 py-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FBE7B5]">
+                        <StorybookIcon name="target" className="h-6 w-6" />
+                      </div>
+                      <span className="h-5 w-px bg-[#D8C9A4]" aria-hidden="true" />
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-[#1D1810]">Goal: </span>
+                        <span className="text-[#3E3628]">{goal}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 px-3.5 py-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FBE7B5]">
+                        <Sparkles className="h-5 w-5 text-[#8C5B14]" />
+                      </div>
+                      <span className="h-5 w-px bg-[#D8C9A4]" aria-hidden="true" />
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-[#1D1810]">Focus: </span>
+                        <span className="text-[#3E3628]">{friction}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 px-3.5 py-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FBE7B5]">
+                        <StorybookIcon name="graduation" className="h-6 w-6" />
+                      </div>
+                      <span className="h-5 w-px bg-[#D8C9A4]" aria-hidden="true" />
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-[#1D1810]">Guidance style: </span>
+                        <span className="text-[#3E3628]">{getGuidanceStyleLabel(guidanceStyle)}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 px-3.5 py-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FBE7B5]">
+                        <Layers className="h-5 w-5 text-[#8C5B14]" />
+                      </div>
+                      <span className="h-5 w-px bg-[#D8C9A4]" aria-hidden="true" />
+                      <div className="min-w-0 flex-1 text-xs leading-relaxed">
+                        <span className="font-bold text-[#1D1810]">Features: </span>
+                        <span className="text-[#3E3628]">
+                          Live voice conversations · Guided study · Prayer · Spiritual journal
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleComplete()}
+                  className="btn-gold-gloss flex h-13 w-full items-center justify-center gap-2 rounded-full text-base font-bold disabled:opacity-60"
+                >
+                  <span>{saving ? 'Preparing your sanctuary...' : 'Begin my journey'}</span>
+                  <ArrowRight className="h-5 w-5" />
+                </button>
+              </div>
+            )}
+          </ParchmentSheet>
+        </div>
+      </div>
+    </div>
+  );
+}

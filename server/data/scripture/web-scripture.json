@@ -1,0 +1,419 @@
+{
+  "translation": {
+    "id": "WEB",
+    "name": "World English Bible",
+    "abbreviation": "WEB",
+    "license": "Public Domain (No Copyright)"
+  },
+  "books": [
+    {
+      "name": "Psalms",
+      "aliases": ["Psalm", "Ps", "Psa"],
+      "chapters": {
+        "23": {
+          "1": "Yahweh is my shepherd: I shall lack nothing.",
+          "2": "He makes me lie down in green pastures. He leads me beside still waters.",
+          "3": "He restores my soul. He guides me in the paths of righteousness for his name's sake.",
+          "4": "Even though I walk through the valley of the shadow of death, I will fear no evil, for you are with me. Your rod and your staff, they comfort me.",
+          "5": "You prepare a table before me in the presence of my enemies. You anoint my head with oil. My cup runs over.",
+          "6": "Surely goodness and loving kindness shall follow me all the days of my life, and I will dwell in Yahweh's house forever."
+        },
+        "27": {
+          "1": "Yahweh is my light and my salvation. Whom shall I fear? Yahweh is the strength of my life. Of whom shall I be afraid?",
+          "14": "Wait for Yahweh. Be strong, and let your heart take courage. Yes, wait for Yahweh."
+        },
+        "34": {
+          "4": "I sought Yahweh, and he answered me, and delivered me from all my fears.",
+          "18": "Yahweh is near to those who have a broken heart, and saves those who have a crushed spirit."
+        },
+        "46": {
+          "1": "God is our refuge and strength, a very present help in trouble.",
+          "2": "Therefore we won't be afraid, though the earth changes, though the mountains are shaken into the heart of the seas;",
+          "10": "Be still, and know that I am God. I will be exalted among the nations. I will be exalted in the earth."
+        },
+        "51": {
+          "10": "Create in me a clean heart, O God. Renew a right spirit within me."
+        },
+        "91": {
+          "1": "He who dwells in the secret place of the Most High will rest in the shadow of the Almighty.",
+          "2": "I will say of Yahweh, 'He is my refuge and my fortress; my God, in whom I trust.'"
+        },
+        "103": {
+          "8": "Yahweh is merciful and gracious, slow to anger, and abundant in loving kindness.",
+          "12": "As far as the east is from the west, so far has he removed our transgressions from us."
+        },
+        "119": {
+          "105": "Your word is a lamp to my feet, and a light for my path."
+        },
+        "121": {
+          "1": "I will lift up my eyes to the hills. Where does my help come from?",
+          "2": "My help comes from Yahweh, who made heaven and earth."
+        },
+        "139": {
+          "13": "For you formed my inmost being. You knit me together in my mother's womb.",
+          "14": "I will give thanks to you, for I am fearfully and wonderfully made. Your works are wonderful. My soul knows that very well.",
+          "23": "Search me, God, and know my heart. Try me, and know my thoughts.",
+          "24": "See if there is any wicked way in me, and lead me in the everlasting way."
+        }
+      }
+    },
+    {
+      "name": "Proverbs",
+      "aliases": ["Prov", "Pr"],
+      "chapters": {
+        "3": {
+          "5": "Trust in Yahweh with all your heart, and don't lean on your own understanding.",
+          "6": "In all your ways acknowledge him, and he will make your paths straight."
+        },
+        "4": {
+          "23": "Keep your heart with all diligence, for out of it is the wellspring of life."
+        },
+        "15": {
+          "1": "A gentle answer turns away wrath, but a harsh word stirs up anger."
+        },
+        "16": {
+          "9": "A man's heart plans his course, but Yahweh directs his steps."
+        },
+        "17": {
+          "17": "A friend loves at all times; and a brother is born for adversity."
+        }
+      }
+    },
+    {
+      "name": "Isaiah",
+      "aliases": ["Isa", "Is"],
+      "chapters": {
+        "26": {
+          "3": "You will keep whoever's mind is steadfast in perfect peace, because he trusts in you."
+        },
+        "40": {
+          "29": "He gives power to the weak. He increases the strength of him who has no might.",
+          "30": "Even the youths faint and get weary, and the young men utterly fall;",
+          "31": "but those who wait for Yahweh will renew their strength. They will mount up with wings like eagles. They will run, and not be weary. They will walk, and not faint."
+        },
+        "41": {
+          "10": "Don't you be afraid, for I am with you. Don't be dismayed, for I am your God. I will strengthen you. Yes, I will help you. Yes, I will uphold you with the right hand of my righteousness."
+        },
+        "43": {
+          "2": "When you pass through the waters, I will be with you; and through the rivers, they will not overflow you. When you walk through the fire, you will not be burned, and flame will not scorch you."
+        }
+      }
+    },
+    {
+      "name": "Jeremiah",
+      "aliases": ["Jer"],
+      "chapters": {
+        "29": {
+          "11": "For I know the thoughts that I think toward you, says Yahweh, thoughts of peace, and not of evil, to give you hope and a future.",
+          "12": "You shall call on me, and you shall go and pray to me, and I will listen to you.",
+          "13": "You shall seek me, and find me, when you search for me with all your heart."
+        }
+      }
+    },
+    {
+      "name": "Lamentations",
+      "aliases": ["Lam"],
+      "chapters": {
+        "3": {
+          "22": "It is because of Yahweh's loving kindnesses that we are not consumed, because his compassion doesn't fail.",
+          "23": "They are new every morning. Great is your faithfulness."
+        }
+      }
+    },
+    {
+      "name": "Micah",
+      "aliases": ["Mic"],
+      "chapters": {
+        "6": {
+          "8": "He has shown you, O man, what is good. What does Yahweh require of you, but to act justly, to love mercy, and to walk humbly with your God?"
+        }
+      }
+    },
+    {
+      "name": "Matthew",
+      "aliases": ["Matt", "Mt"],
+      "chapters": {
+        "5": {
+          "3": "Blessed are the poor in spirit, for theirs is the Kingdom of Heaven.",
+          "4": "Blessed are those who mourn, for they shall be comforted.",
+          "9": "Blessed are the peacemakers, for they shall be called children of God.",
+          "14": "You are the light of the world. A city located on a hill can't be hidden."
+        },
+        "6": {
+          "9": "Pray like this: 'Our Father in heaven, may your name be kept holy.",
+          "10": "Let your Kingdom come. Let your will be done on earth as it is in heaven.",
+          "11": "Give us today our daily bread.",
+          "12": "Forgive us our debts, as we also forgive our debtors.",
+          "13": "Bring us not into temptation, but deliver us from the evil one. For yours is the Kingdom, the power, and the glory forever. Amen.'",
+          "25": "Therefore I tell you, don't be anxious for your life: what you will eat, or what you will drink; nor yet for your body, what you will wear. Isn't life more than food, and the body more than clothing?",
+          "33": "But seek first God's Kingdom and his righteousness; and all these things will be given to you as well.",
+          "34": "Therefore don't be anxious for tomorrow, for tomorrow will be anxious for itself. Each day's own evil is sufficient."
+        },
+        "7": {
+          "7": "Ask, and it will be given you. Seek, and you will find. Knock, and it will be opened for you."
+        },
+        "11": {
+          "28": "Come to me, all you who labor and are heavily burdened, and I will give you rest.",
+          "29": "Take my yoke upon you and learn from me, for I am gentle and humble in heart; and you will find rest for your souls.",
+          "30": "For my yoke is easy, and my burden is light."
+        },
+        "18": {
+          "21": "Then Peter came and said to him, 'Lord, how often shall my brother sin against me, and I forgive him? Until seven times?'",
+          "22": "Jesus said to him, 'I don't tell you until seven times, but, until seventy times seven.'"
+        },
+        "22": {
+          "37": "Jesus said to him, 'You shall love the Lord your God with all your heart, with all your soul, and with all your mind.'",
+          "38": "This is the first and great commandment.",
+          "39": "A second likewise is this, 'You shall love your neighbor as yourself.'"
+        }
+      }
+    },
+    {
+      "name": "Mark",
+      "aliases": ["Mk"],
+      "chapters": {
+        "9": {
+          "24": "Immediately the father of the child cried out with tears, 'I believe. Help my unbelief!'"
+        },
+        "11": {
+          "24": "Therefore I tell you, all things whatever you pray and ask for, believe that you have received them, and you shall have them."
+        }
+      }
+    },
+    {
+      "name": "Luke",
+      "aliases": ["Lk"],
+      "chapters": {
+        "6": {
+          "31": "As you would like people to do to you, do exactly so to them."
+        },
+        "12": {
+          "32": "Don't be afraid, little flock, for it is your Father's good pleasure to give you the Kingdom."
+        }
+      }
+    },
+    {
+      "name": "John",
+      "aliases": ["Jn"],
+      "chapters": {
+        "1": {
+          "1": "In the beginning was the Word, and the Word was with God, and the Word was God.",
+          "5": "The light shines in the darkness, and the darkness hasn't overcome it."
+        },
+        "3": {
+          "16": "For God so loved the world, that he gave his one and only Son, that whoever believes in him should not perish, but have eternal life.",
+          "17": "For God didn't send his Son into the world to judge the world, but that the world should be saved through him."
+        },
+        "8": {
+          "12": "Again, therefore, Jesus spoke to them, saying, 'I am the light of the world. He who follows me will not walk in the darkness, but will have the light of life.'"
+        },
+        "10": {
+          "11": "I am the good shepherd. The good shepherd lays down his life for the sheep."
+        },
+        "13": {
+          "34": "A new commandment I give to you, that you love one another. Just as I have loved you, you also love one another."
+        },
+        "14": {
+          "6": "Jesus said to him, 'I am the way, the truth, and the life. No one comes to the Father, except through me.'",
+          "27": "Peace I leave with you. My peace I give to you; not as the world gives, I give to you. Don't let your heart be troubled, neither let it be fearful."
+        },
+        "15": {
+          "5": "I am the vine. You are the branches. He who remains in me and I in him bears much fruit, for apart from me you can do nothing.",
+          "12": "This is my commandment, that you love one another, even as I have loved you."
+        },
+        "16": {
+          "33": "I have told you these things, that in me you may have peace. In the world you have trouble; but cheer up! I have overcome the world."
+        }
+      }
+    },
+    {
+      "name": "Romans",
+      "aliases": ["Rom", "Ro"],
+      "chapters": {
+        "5": {
+          "3": "Not only this, but we also rejoice in our sufferings, knowing that suffering produces perseverance;",
+          "4": "and perseverance, proven character; and proven character, hope;",
+          "5": "and hope doesn't disappoint us, because God's love has been poured into our hearts through the Holy Spirit who was given to us."
+        },
+        "8": {
+          "1": "There is therefore now no condemnation to those who are in Christ Jesus, who don't walk according to the flesh, but according to the Spirit.",
+          "26": "In the same way, the Spirit also helps our weaknesses, for we don't know how to pray as we ought. But the Spirit himself makes intercession for us with groanings which can't be uttered.",
+          "28": "We know that all things work together for good for those who love God, for those who are called according to his purpose.",
+          "38": "For I am persuaded that neither death, nor life, nor angels, nor principalities, nor things present, nor things to come, nor powers,",
+          "39": "nor height, nor depth, nor any other created thing will be able to separate us from God's love which is in Christ Jesus our Lord."
+        },
+        "12": {
+          "2": "Don't be conformed to this world, but be transformed by the renewing of your mind, so that you may prove what is the good, well-pleasing, and perfect will of God.",
+          "12": "rejoicing in hope; enduring in troubles; continuing steadfastly in prayer;",
+          "18": "If it is possible, as much as it is up to you, be at peace with all men."
+        },
+        "15": {
+          "13": "Now may the God of hope fill you with all joy and peace in believing, that you may abound in hope, in the power of the Holy Spirit."
+        }
+      }
+    },
+    {
+      "name": "1 Corinthians",
+      "aliases": ["1 Cor", "1Cor"],
+      "chapters": {
+        "10": {
+          "13": "No temptation has taken you except what is common to man. God is faithful, who will not allow you to be tempted above what you are able, but will with the temptation also make the way of escape, that you may be able to endure it."
+        },
+        "13": {
+          "4": "Love is patient and is kind. Love doesn't envy. Love doesn't brag, is not proud,",
+          "5": "doesn't behave itself inappropriately, doesn't seek its own way, is not provoked, takes no account of evil;",
+          "6": "doesn't rejoice in unrighteousness, but rejoices with the truth;",
+          "7": "bears all things, believes all things, hopes all things, endures all things.",
+          "13": "But now faith, hope, and love remain—these three. The greatest of these is love."
+        }
+      }
+    },
+    {
+      "name": "2 Corinthians",
+      "aliases": ["2 Cor", "2Cor"],
+      "chapters": {
+        "5": {
+          "7": "for we walk by faith, not by sight.",
+          "17": "Therefore if anyone is in Christ, he is a new creation. The old things have passed away. Behold, all things have become new."
+        },
+        "12": {
+          "9": "He has said to me, 'My grace is sufficient for you, for my power is made perfect in weakness.' Most gladly therefore I will rather glory in my weaknesses, that the power of Christ may rest on me."
+        }
+      }
+    },
+    {
+      "name": "Galatians",
+      "aliases": ["Gal"],
+      "chapters": {
+        "5": {
+          "22": "But the fruit of the Spirit is love, joy, peace, patience, kindness, goodness, faith,",
+          "23": "gentleness, and self-control. Against such things there is no law."
+        },
+        "6": {
+          "2": "Bear one another's burdens, and so fulfill the law of Christ.",
+          "9": "Let's not be weary in doing good, for we will reap in due season if we don't give up."
+        }
+      }
+    },
+    {
+      "name": "Ephesians",
+      "aliases": ["Eph"],
+      "chapters": {
+        "2": {
+          "8": "for by grace you have been saved through faith, and that not of yourselves; it is the gift of God,",
+          "9": "not of works, that no one would boast.",
+          "10": "For we are his workmanship, created in Christ Jesus for good works, which God prepared before that we would walk in them."
+        },
+        "4": {
+          "32": "And be kind to one another, tender hearted, forgiving each other, just as God also in Christ forgave you."
+        }
+      }
+    },
+    {
+      "name": "Philippians",
+      "aliases": ["Phil", "Php"],
+      "chapters": {
+        "4": {
+          "6": "In nothing be anxious, but in everything, by prayer and petition with thanksgiving, let your requests be made known to God.",
+          "7": "And the peace of God, which surpasses all understanding, will guard your hearts and your thoughts in Christ Jesus.",
+          "8": "Finally, brothers, whatever things are true, whatever things are honorable, whatever things are just, whatever things are pure, whatever things are lovely, whatever things are of good report: if there is any virtue and if there is any praise, think about these things.",
+          "13": "I can do all things through Christ, who strengthens me."
+        }
+      }
+    },
+    {
+      "name": "Colossians",
+      "aliases": ["Col"],
+      "chapters": {
+        "3": {
+          "12": "Put on therefore, as God's chosen ones, holy and beloved, a heart of compassion, kindness, lowliness, humility, and perseverance;",
+          "13": "bearing with one another, and forgiving each other, if any man has a complaint against any; even as Christ forgave you, so you also do.",
+          "14": "Above all these things, walk in love, which is the bond of perfection.",
+          "15": "And let the peace of God rule in your hearts, to which also you were called in one body, and be thankful."
+        }
+      }
+    },
+    {
+      "name": "1 Thessalonians",
+      "aliases": ["1 Thess", "1Th"],
+      "chapters": {
+        "5": {
+          "16": "Always rejoice.",
+          "17": "Pray without ceasing.",
+          "18": "In everything give thanks, for this is the will of God in Christ Jesus toward you."
+        }
+      }
+    },
+    {
+      "name": "2 Timothy",
+      "aliases": ["2 Tim", "2Ti"],
+      "chapters": {
+        "1": {
+          "7": "For God didn't give us a spirit of fear, but of power, love, and self-control."
+        },
+        "3": {
+          "16": "Every Scripture is God-breathed and profitable for teaching, for reproof, for correction, and for instruction in righteousness,"
+        }
+      }
+    },
+    {
+      "name": "Hebrews",
+      "aliases": ["Heb"],
+      "chapters": {
+        "4": {
+          "16": "Let's therefore draw near with boldness to the throne of grace, that we may receive mercy and may find grace for help in time of need."
+        },
+        "11": {
+          "1": "Now faith is assurance of things hoped for, proof of things not seen."
+        },
+        "12": {
+          "1": "Therefore let's also, seeing we are surrounded by so great a cloud of witnesses, lay aside every weight and the sin which so easily entangles us, and let's run with perseverance the race that is set before us,"
+        }
+      }
+    },
+    {
+      "name": "James",
+      "aliases": ["Jas", "Jm"],
+      "chapters": {
+        "1": {
+          "5": "But if any of you lacks wisdom, let him ask of God, who gives to all liberally and without reproach, and it will be given to him.",
+          "19": "So, then, my beloved brothers, let every man be swift to hear, slow to speak, and slow to anger;"
+        },
+        "4": {
+          "8": "Draw near to God, and he will draw near to you."
+        }
+      }
+    },
+    {
+      "name": "1 Peter",
+      "aliases": ["1 Pet", "1Pe"],
+      "chapters": {
+        "5": {
+          "7": "casting all your worries on him, because he cares for you."
+        }
+      }
+    },
+    {
+      "name": "1 John",
+      "aliases": ["1 Jn", "1Jn"],
+      "chapters": {
+        "1": {
+          "9": "If we confess our sins, he is faithful and righteous to forgive us the sins and to cleanse us from all unrighteousness."
+        },
+        "4": {
+          "8": "He who doesn't love doesn't know God, for God is love.",
+          "18": "There is no fear in love; but perfect love casts out fear, because fear has punishment. He who fears is not made perfect in love."
+        }
+      }
+    },
+    {
+      "name": "Revelation",
+      "aliases": ["Rev"],
+      "chapters": {
+        "21": {
+          "4": "He will wipe away every tear from their eyes. Death will be no more; neither will there be mourning, nor crying, nor pain, any more. The first things have passed away."
+        }
+      }
+    }
+  ]
+}

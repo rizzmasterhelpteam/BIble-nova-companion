@@ -1,0 +1,1582 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  AlertTriangle,
+  BookOpen,
+  Check,
+  ChevronRight,
+  Clock,
+  FileText,
+  Flag,
+  Keyboard,
+  MessageCircle,
+  Mic,
+  MicOff,
+  PhoneOff,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Square,
+  Sun,
+  Trash2,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import {
+  ENVIRONMENTS,
+  getGuidanceStyleLabel,
+  selectMentorActionForTurn,
+  type ConversationMessage,
+  type EnvironmentId,
+  type EnvironmentMeta,
+  type MentorAction,
+  type PublicUser,
+  type ScriptureReference,
+  type SessionRecapResponse,
+} from '../../shared/types';
+import { AudioWaveform } from '../components/AudioWaveform';
+import { BiblicalEnvironment } from '../components/BiblicalEnvironment';
+import { MentorAvatar } from '../components/MentorAvatar';
+import {
+  GoldFlourish,
+  ParchmentSheet,
+  StorybookIcon,
+  StorybookSpeechBubble,
+} from '../components/SanctuaryThemeKit';
+import { ScriptureCard } from '../components/ScriptureCard';
+import { api, ApiError } from '../services/api';
+import { GeminiLiveClient } from '../services/GeminiLiveClient';
+import { AmbientSanctuaryAudio, MentorAudioPlayer } from '../services/MentorAudioPlayer';
+import { TurnAudioRecorder } from '../services/TurnAudioRecorder';
+
+type TalkPhase = 'home' | 'consent' | 'active' | 'reflection';
+type TalkInputMode = 'voice' | 'keyboard';
+type TalkConnectionStatus =
+  | 'Connecting...'
+  | 'Ready to talk'
+  | 'Listening...'
+  | 'Reflecting...'
+  | 'Speaking...'
+  | 'Connection interrupted';
+
+const SESSION_DURATION_SECONDS = 300; // Strict 5-minute limit
+
+function formatCountdown(secondsLeft: number): string {
+  const safe = Math.max(0, Math.floor(secondsLeft));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function getTimeGreeting(firstName: string): { headline: string; prompt: string } {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) {
+    return {
+      headline: `Good morning, ${firstName}.`,
+      prompt: 'What would you like to explore today?',
+    };
+  }
+  if (hour >= 12 && hour < 18) {
+    return {
+      headline: `Welcome back, ${firstName}.`,
+      prompt: 'What would you like to explore today?',
+    };
+  }
+  return {
+    headline: `Good evening, ${firstName}.`,
+    prompt: 'What would you like to explore today?',
+  };
+}
+
+const HOME_MENTOR_BLESSINGS: Array<{ text: string; action: MentorAction }> = [
+  { text: 'Peace be with you. What is on your heart today?', action: 'open_hand' },
+  { text: 'Even five quiet minutes in Scripture can steady the whole day.', action: 'approve' },
+  { text: 'Every honest question is welcome here.', action: 'thoughtful' },
+  { text: 'The Lord is near to all who call on him in truth.', action: 'rejoice' },
+  { text: 'Take a calm breath. There is no rush here.', action: 'compassionate' },
+];
+
+const QUICK_TALK_STARTERS = [
+  'Help me find peace for today',
+  'Walk me through Psalm 23',
+  'Pray with me for strength',
+];
+
+export function MentorScreens({
+  user,
+  environment,
+  onSelectEnvironment,
+  onOpenStudy,
+  onOpenGuidanceSettings,
+  onRequireSubscription,
+  onJournalSaved,
+  onActiveOverlayChange,
+}: {
+  user: PublicUser;
+  environment: EnvironmentMeta;
+  onSelectEnvironment: (envId: EnvironmentId, autoDayNight: boolean) => void;
+  onOpenStudy: () => void;
+  onOpenGuidanceSettings: () => void;
+  onRequireSubscription: (message?: string) => void;
+  onJournalSaved: () => void;
+  onActiveOverlayChange: (immersive: boolean) => void;
+}) {
+  const [phase, setPhase] = useState<TalkPhase>('home');
+  const [envMenuOpen, setEnvMenuOpen] = useState(false);
+  const [tapIndex, setTapIndex] = useState(-1);
+  const [tapBubbleVisible, setTapBubbleVisible] = useState(false);
+  const envMenuRef = useRef<HTMLDivElement | null>(null);
+  const tapTimerRef = useRef<number | null>(null);
+
+  // Active Talk Session state
+  const [inputMode, setInputMode] = useState<TalkInputMode>('voice');
+  const [status, setStatus] = useState<TalkConnectionStatus>('Ready to talk');
+  const [secondsLeft, setSecondsLeft] = useState<number>(SESSION_DURATION_SECONDS);
+  const [messages, setMessages] = useState<ConversationMessage[]>([]);
+  const [liveCaption, setLiveCaption] = useState<string>('');
+  const [captionsEnabled, setCaptionsEnabled] = useState<boolean>(user.preferences.liveCaptions);
+  const [activeScriptures, setActiveScriptures] = useState<ScriptureReference[]>([]);
+  const [scriptureExpanded, setScriptureExpanded] = useState(false);
+  const [reflectionHint, setReflectionHint] = useState<string>('');
+  const [mentorAction, setMentorAction] = useState<MentorAction>('speaking_base');
+  const [isSpeakingAudio, setIsSpeakingAudio] = useState(false);
+  const [micMuted, setMicMuted] = useState(false);
+  const [micCapturing, setMicCapturing] = useState(false);
+  const [speakerMuted, setSpeakerMuted] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reportSubmitted, setReportSubmitted] = useState(false);
+  const [textDraft, setTextDraft] = useState('');
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [ttsRetryText, setTtsRetryText] = useState<string | null>(null);
+  const [sendingTurn, setSendingTurn] = useState(false);
+  const [recordingFallback, setRecordingFallback] = useState(false);
+
+  // Reflection state
+  const [recap, setRecap] = useState<SessionRecapResponse | null>(null);
+  const [recapLoading, setRecapLoading] = useState(false);
+  const [journalNote, setJournalNote] = useState('');
+  const [savedToJournal, setSavedToJournal] = useState(false);
+  const [savingJournal, setSavingJournal] = useState(false);
+
+  // Audio & live refs
+  const playerRef = useRef<MentorAudioPlayer | null>(null);
+  const liveClientRef = useRef<GeminiLiveClient | null>(null);
+  const ambientRef = useRef<AmbientSanctuaryAudio | null>(null);
+  const captionScrollRef = useRef<HTMLDivElement | null>(null);
+  const prevCaptionRef = useRef<string>('');
+
+  useEffect(() => {
+    const el = captionScrollRef.current;
+    if (el && liveCaption) {
+      const prev = prevCaptionRef.current;
+      // Follow bottom during incremental live streaming; start at top for fresh turn replies
+      const isStreamingAppend = prev.length > 0 && liveCaption.startsWith(prev) && liveCaption.length > prev.length;
+      el.scrollTop = isStreamingAppend ? el.scrollHeight : 0;
+    }
+    prevCaptionRef.current = liveCaption;
+  }, [liveCaption]);
+
+  useEffect(() => {
+    setScriptureExpanded(false);
+  }, [activeScriptures]);
+  const recorderRef = useRef<TurnAudioRecorder | null>(null);
+  const micEnergyRef = useRef<number>(0);
+  const messagesRef = useRef<ConversationMessage[]>([]);
+  const phaseRef = useRef<TalkPhase>('home');
+  const liveConnectedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    phaseRef.current = phase;
+    onActiveOverlayChange(phase === 'consent' || phase === 'active');
+  }, [phase, onActiveOverlayChange]);
+
+  // Initialize audio player once
+  useEffect(() => {
+    const player = new MentorAudioPlayer((playing) => {
+      setIsSpeakingAudio(playing);
+      if (playing) {
+        setStatus('Speaking...');
+        ambientRef.current?.setDucked(true);
+      } else {
+        ambientRef.current?.setDucked(false);
+        setStatus((prev) =>
+          prev === 'Speaking...'
+            ? liveClientRef.current?.isMicActive()
+              ? 'Listening...'
+              : 'Ready to talk'
+            : prev
+        );
+      }
+    });
+    player.setVolume(user.preferences.playbackVolume);
+    playerRef.current = player;
+    ambientRef.current = new AmbientSanctuaryAudio();
+    recorderRef.current = new TurnAudioRecorder();
+
+    return () => {
+      liveClientRef.current?.disconnect();
+      recorderRef.current?.discard();
+      ambientRef.current?.stop();
+      player.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    playerRef.current?.setVolume(user.preferences.playbackVolume);
+  }, [user.preferences.playbackVolume]);
+
+  // Ambient sanctuary audio lifecycle (disabled by default; ducks while speaking/listening)
+  useEffect(() => {
+    if (phase === 'active' && user.preferences.ambientSound) {
+      ambientRef.current?.start();
+    } else {
+      ambientRef.current?.stop();
+    }
+  }, [phase, user.preferences.ambientSound]);
+
+  useEffect(() => {
+    ambientRef.current?.setDucked(isSpeakingAudio || micCapturing);
+  }, [isSpeakingAudio, micCapturing]);
+
+  // Close environment dropdown on outside click or Escape key
+  useEffect(() => {
+    if (!envMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (envMenuRef.current && !envMenuRef.current.contains(e.target as Node)) {
+        setEnvMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEnvMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [envMenuOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (tapTimerRef.current) window.clearTimeout(tapTimerRef.current);
+    };
+  }, []);
+
+  const handleMentorTap = useCallback(() => {
+    setTapIndex((prev) => (prev + 1) % HOME_MENTOR_BLESSINGS.length);
+    setTapBubbleVisible(true);
+    if (tapTimerRef.current) window.clearTimeout(tapTimerRef.current);
+    tapTimerRef.current = window.setTimeout(() => {
+      setTapBubbleVisible(false);
+    }, 4500);
+  }, []);
+
+  // Stop live resources on page backgrounding (Android WebView / tab hide safety)
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.hidden && phaseRef.current === 'active') {
+        liveClientRef.current?.stopMicrophone();
+        playerRef.current?.interrupt();
+        setMicCapturing(false);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, []);
+
+  const stopAllLiveResources = useCallback(() => {
+    liveConnectedRef.current = false;
+    liveClientRef.current?.disconnect();
+    liveClientRef.current = null;
+    recorderRef.current?.discard();
+    setRecordingFallback(false);
+    playerRef.current?.interrupt();
+    setMicCapturing(false);
+    micEnergyRef.current = 0;
+  }, []);
+
+  const transitionToReflection = useCallback(async () => {
+    stopAllLiveResources();
+    setPhase('reflection');
+    setSavedToJournal(false);
+    setJournalNote('');
+
+    const historySnapshot = messagesRef.current;
+    if (historySnapshot.length === 0) {
+      setRecap({
+        title: 'A quiet pause together',
+        whatWeExplored: 'You opened a quiet session without recording a conversation yet.',
+        scriptureToRemember: [],
+        todaysTakeaway: 'Even a quiet moment of stillness is a meaningful place to begin.',
+        momentToReflect: 'What would you like to bring into your next conversation?',
+      });
+      return;
+    }
+
+    setRecapLoading(true);
+    try {
+      const generated = await api.sessionRecap(historySnapshot);
+      const fallbackRefs = historySnapshot.flatMap((m) => m.scriptureReferences || []).slice(0, 2);
+      setRecap({
+        title:
+          typeof generated?.title === 'string' && generated.title.trim()
+            ? generated.title
+            : 'Time in Scripture and reflection',
+        whatWeExplored:
+          typeof generated?.whatWeExplored === 'string' && generated.whatWeExplored.trim()
+            ? generated.whatWeExplored
+            : `We shared ${historySnapshot.length} thoughtful exchanges together.`,
+        scriptureToRemember: Array.isArray(generated?.scriptureToRemember)
+          ? generated.scriptureToRemember
+          : fallbackRefs,
+        todaysTakeaway:
+          typeof generated?.todaysTakeaway === 'string' && generated.todaysTakeaway.trim()
+            ? generated.todaysTakeaway
+            : 'Carry one honest truth from today’s conversation into the rest of your day.',
+        momentToReflect:
+          typeof generated?.momentToReflect === 'string' && generated.momentToReflect.trim()
+            ? generated.momentToReflect
+            : 'What stayed with you most from our time together?',
+      });
+    } catch {
+      const refs = historySnapshot.flatMap((m) => m.scriptureReferences || []);
+      setRecap({
+        title: 'Time in Scripture and reflection',
+        whatWeExplored: `We shared ${historySnapshot.length} thoughtful exchanges together.`,
+        scriptureToRemember: refs.slice(0, 2),
+        todaysTakeaway: 'Carry one honest truth from today’s conversation into the rest of your day.',
+        momentToReflect: 'What stayed with you most from our time together?',
+      });
+    } finally {
+      setRecapLoading(false);
+    }
+  }, [stopAllLiveResources]);
+
+  // Strict 5-minute countdown timer
+  useEffect(() => {
+    if (phase !== 'active') return;
+    const interval = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          void transitionToReflection();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [phase, transitionToReflection]);
+
+  const startActiveSession = async (mode: TalkInputMode) => {
+    if (!user.entitlement.active) {
+      onRequireSubscription('An active subscription is required to start a live Talk session.');
+      return;
+    }
+
+    stopAllLiveResources();
+    setPhase('active');
+    setInputMode(mode);
+    setSecondsLeft(SESSION_DURATION_SECONDS);
+    setMessages([]);
+    setLiveCaption('');
+    setActiveScriptures([]);
+    setReflectionHint('');
+    setSessionError(null);
+    setTtsRetryText(null);
+    setMicMuted(false);
+    setSpeakerMuted(false);
+    playerRef.current?.setMuted(false);
+    setMentorAction('speaking_base');
+
+    if (mode === 'keyboard') {
+      setStatus('Ready to talk');
+      return;
+    }
+
+    // Request signed short-lived Live Token and connect over /ws/live
+    setStatus('Connecting...');
+    try {
+      const issued = await api.requestLiveToken();
+      setSecondsLeft(issued.maxSessionSeconds || SESSION_DURATION_SECONDS);
+
+      const player = playerRef.current!;
+      const client = new GeminiLiveClient(player, {
+        onReady: () => {
+          liveConnectedRef.current = true;
+          setStatus(client.isMicActive() ? 'Listening...' : 'Ready to talk');
+        },
+        onInputTranscript: (chunk) => {
+          setMessages((prev) => {
+            const last = prev[prev.length - 1];
+            if (last && last.role === 'user' && Date.now() - Date.parse(last.timestamp) < 5000) {
+              return [
+                ...prev.slice(0, -1),
+                { ...last, text: `${last.text} ${chunk}`.trim() },
+              ];
+            }
+            return [
+              ...prev,
+              {
+                id: `u_${Date.now()}`,
+                role: 'user',
+                text: chunk.trim(),
+                timestamp: new Date().toISOString(),
+              },
+            ];
+          });
+        },
+        onOutputTranscript: (chunk, action) => {
+          setLiveCaption((prev) => `${prev}${chunk}`.trim());
+          if (action) setMentorAction(action);
+          setMessages((prev) => {
+            const last = prev[prev.length - 1];
+            if (last && last.role === 'mentor' && Date.now() - Date.parse(last.timestamp) < 6000) {
+              return [
+                ...prev.slice(0, -1),
+                { ...last, text: `${last.text}${chunk}`, mentorAction: action || last.mentorAction },
+              ];
+            }
+            return [
+              ...prev,
+              {
+                id: `m_${Date.now()}`,
+                role: 'mentor',
+                text: chunk,
+                timestamp: new Date().toISOString(),
+                mentorAction: action,
+              },
+            ];
+          });
+        },
+        onScripture: (refs) => {
+          setActiveScriptures((prev) => {
+            const merged = [...prev];
+            for (const r of refs) {
+              if (!merged.some((x) => x.reference === r.reference)) {
+                merged.unshift(r);
+              }
+            }
+            return merged.slice(0, 3);
+          });
+        },
+        onTurnComplete: () => {
+          if (!player.isPlaying()) {
+            setStatus(client.isMicActive() ? 'Listening...' : 'Ready to talk');
+          }
+        },
+        onInterrupted: () => {
+          setStatus(client.isMicActive() ? 'Listening...' : 'Ready to talk');
+        },
+        onMicStateChange: (capturing) => {
+          setMicCapturing(capturing);
+          if (capturing) {
+            setMentorAction('lean_in');
+            setStatus((prev) => (prev === 'Speaking...' ? prev : 'Listening...'));
+          } else {
+            setStatus((prev) => (prev === 'Listening...' ? 'Ready to talk' : prev));
+          }
+        },
+        onMicLevel: (rms) => {
+          micEnergyRef.current = rms;
+        },
+        onSessionTimeout: () => {
+          void transitionToReflection();
+        },
+        onEntitlementLost: (msg) => {
+          stopAllLiveResources();
+          setPhase('home');
+          onRequireSubscription(msg);
+        },
+        onError: (msg) => {
+          setSessionError(msg);
+          setStatus('Connection interrupted');
+        },
+        onClose: (code) => {
+          liveConnectedRef.current = false;
+          if (code !== 1000 && code !== 4408 && code !== 4402 && phaseRef.current === 'active') {
+            setStatus('Connection interrupted');
+          }
+        },
+      });
+
+      liveClientRef.current = client;
+      await client.connect(issued, true);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 402) {
+        stopAllLiveResources();
+        setPhase('home');
+        onRequireSubscription(err.message);
+        return;
+      }
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Microphone or live voice could not connect. You can continue with keyboard mode.';
+      setSessionError(message);
+      setInputMode('keyboard');
+      setStatus('Ready to talk');
+    }
+  };
+
+  const sendTextMessage = async (rawText: string) => {
+    const trimmed = rawText.trim();
+    if (!trimmed || sendingTurn) return;
+
+    setTextDraft('');
+    setSessionError(null);
+    setTtsRetryText(null);
+    playerRef.current?.interrupt();
+
+    const userMsg: ConversationMessage = {
+      id: `u_${Date.now()}`,
+      role: 'user',
+      text: trimmed,
+      timestamp: new Date().toISOString(),
+    };
+    const nextHistory = [...messagesRef.current, userMsg];
+    setMessages(nextHistory);
+
+    // If live WebSocket is active, forward text into the same live session preserving context
+    if (liveConnectedRef.current && liveClientRef.current?.sendTextTurn(trimmed)) {
+      setStatus('Reflecting...');
+      setLiveCaption('');
+      return;
+    }
+
+    // Otherwise use structured mentor turn with optional TTS playback
+    setSendingTurn(true);
+    setStatus('Reflecting...');
+    setMentorAction('thoughtful');
+    try {
+      const turn = await api.mentorTurn({
+        message: trimmed,
+        history: messagesRef.current,
+        includeAudio: user.preferences.spokenReplies && !speakerMuted,
+      });
+
+      const mentorMsg: ConversationMessage = {
+        id: `m_${Date.now()}`,
+        role: 'mentor',
+        text: turn.spokenReply,
+        timestamp: new Date().toISOString(),
+        scriptureReferences: turn.scriptureReferences,
+        mentorAction: turn.mentorAction,
+      };
+      setMessages((prev) => [...prev, mentorMsg]);
+      setLiveCaption(turn.caption);
+      setReflectionHint(turn.reflectionQuestion);
+      setMentorAction(
+        selectMentorActionForTurn({
+          text: turn.spokenReply,
+          explicitAction: turn.mentorAction,
+        })
+      );
+      const turnRefs = Array.isArray(turn?.scriptureReferences) ? turn.scriptureReferences : [];
+      if (turnRefs.length > 0) {
+        setActiveScriptures(turnRefs);
+      }
+
+      if (turn.audioBase64 && !speakerMuted) {
+        await playerRef.current?.playWavBase64(turn.audioBase64, turn.audioMimeType || 'audio/wav');
+      } else {
+        setStatus('Ready to talk');
+        if (turn.ttsError && user.preferences.spokenReplies && !speakerMuted) {
+          setTtsRetryText(turn.spokenReply);
+        }
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 402) {
+        stopAllLiveResources();
+        setPhase('home');
+        onRequireSubscription(err.message);
+        return;
+      }
+      setSessionError(
+        err instanceof Error ? err.message : 'Unable to reach your Bible mentor right now.'
+      );
+      setStatus('Connection interrupted');
+    } finally {
+      setSendingTurn(false);
+    }
+  };
+
+  const handleSendKeyboardMessage = async (e?: FormEvent) => {
+    e?.preventDefault();
+    await sendTextMessage(textDraft);
+  };
+
+  const handleRetryTts = async () => {
+    if (!ttsRetryText) return;
+    try {
+      const res = await api.synthesizeTts(ttsRetryText);
+      if (res.audioBase64) {
+        setTtsRetryText(null);
+        await playerRef.current?.playWavBase64(res.audioBase64, res.mimeType || 'audio/wav');
+      }
+    } catch {
+      // Keep retry control visible
+    }
+  };
+
+  const handleToggleMode = async () => {
+    if (inputMode === 'voice') {
+      liveClientRef.current?.setMicMuted(true);
+      setMicMuted(true);
+      setInputMode('keyboard');
+      setStatus(isSpeakingAudio ? 'Speaking...' : 'Ready to talk');
+    } else {
+      setInputMode('voice');
+      if (liveConnectedRef.current && liveClientRef.current) {
+        try {
+          if (!liveClientRef.current.isMicActive()) {
+            await liveClientRef.current.startMicrophone();
+          }
+          liveClientRef.current.setMicMuted(false);
+          setMicMuted(false);
+        } catch (err) {
+          setSessionError(
+            err instanceof Error ? err.message : 'Microphone permission was not granted.'
+          );
+          setInputMode('keyboard');
+        }
+      } else {
+        try {
+          await recorderRef.current?.start();
+          setRecordingFallback(true);
+          setMicCapturing(true);
+          setStatus('Listening...');
+          setMentorAction('lean_in');
+        } catch {
+          setSessionError('Microphone unavailable. Continue typing below.');
+          setInputMode('keyboard');
+        }
+      }
+    }
+  };
+
+  const handleFinishFallbackRecording = async () => {
+    if (!recorderRef.current?.isRecording()) return;
+    setRecordingFallback(false);
+    setMicCapturing(false);
+    const clip = await recorderRef.current.stop();
+    if (!clip) {
+      setStatus('Ready to talk');
+      return;
+    }
+    URL.revokeObjectURL(clip.previewUrl);
+    setStatus('Reflecting...');
+    try {
+      const { transcript } = await api.transcribeAudio(clip.audioBase64, clip.mimeType);
+      if (transcript.trim()) {
+        setTextDraft(transcript.trim());
+        setInputMode('keyboard');
+      }
+    } catch (err) {
+      setSessionError(err instanceof Error ? err.message : 'Could not transcribe audio clip.');
+    } finally {
+      setStatus('Ready to talk');
+    }
+  };
+
+  const handleDiscardRecording = () => {
+    if (recorderRef.current?.isRecording()) {
+      recorderRef.current.discard();
+      setRecordingFallback(false);
+      setMicCapturing(false);
+    }
+    setTextDraft('');
+    setStatus(liveClientRef.current?.isMicActive() ? 'Listening...' : 'Ready to talk');
+  };
+
+  const handleStopReply = () => {
+    playerRef.current?.interrupt();
+    setStatus(liveClientRef.current?.isMicActive() ? 'Listening...' : 'Ready to talk');
+  };
+
+  const handleSaveToJournal = async () => {
+    if (!recap || savingJournal) return;
+    setSavingJournal(true);
+    try {
+      await api.saveJournal({
+        title: recap.title,
+        sessionType: 'talk',
+        guidanceStyle: user.preferences.guidanceStyle,
+        summary: recap.whatWeExplored,
+        scriptureReferences: Array.isArray(recap.scriptureToRemember)
+          ? recap.scriptureToRemember
+          : [],
+        takeaway: recap.todaysTakeaway,
+        reflectionPrompt: recap.momentToReflect,
+        userNotes: journalNote,
+        messages: user.preferences.saveTranscripts ? messages : [],
+      });
+      setSavedToJournal(true);
+      onJournalSaved();
+    } catch (err) {
+      setSessionError(err instanceof Error ? err.message : 'Unable to save to journal.');
+    } finally {
+      setSavingJournal(false);
+    }
+  };
+
+  const handleSubmitReport = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!reportReason.trim()) return;
+    try {
+      await api.submitReport({
+        sessionType: 'talk',
+        reason: reportReason,
+        excerpt: liveCaption || messages[messages.length - 1]?.text,
+      });
+      setReportSubmitted(true);
+      setReportReason('');
+    } catch {
+      // ignore
+    }
+  };
+
+  const getWaveformEnergy = useCallback(() => {
+    const playback = playerRef.current?.getRmsEnergy() || 0;
+    if (playback > 0.005) return playback;
+    if (recordingFallback) return recorderRef.current?.getInputLevel() || 0;
+    return micCapturing ? micEnergyRef.current : 0;
+  }, [micCapturing, recordingFallback]);
+
+  const getMentorRms = useCallback(() => playerRef.current?.getRmsEnergy() || 0, []);
+
+  const firstName = user.name.trim().split(/\s+/)[0] || 'friend';
+  const greeting = getTimeGreeting(firstName);
+
+  // ==================== TALK HOME (Matches 61505677 Mockup 1:1) ====================
+  if (phase === 'home') {
+    const activeBlessing = tapIndex >= 0 ? HOME_MENTOR_BLESSINGS[tapIndex] : null;
+    return (
+      <div className="mx-auto flex w-full max-w-[460px] flex-col pb-4 lg:max-w-[520px] lg:pt-2">
+        {/* Compact environment switcher floating discreetly at top-right of landscape */}
+        <div className="relative z-30 flex items-center justify-end px-1">
+          <div className="relative" ref={envMenuRef}>
+            <button
+              type="button"
+              onClick={() => setEnvMenuOpen((v) => !v)}
+              aria-expanded={envMenuOpen}
+              aria-label="Choose biblical environment"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#F8E2A8]/55 bg-[#2A331C]/75 px-3.5 text-xs font-semibold text-[#FFFDF7] shadow-md backdrop-blur-md transition-colors hover:bg-[#2A331C]/92"
+            >
+              <Sun className="h-3.5 w-3.5 text-[#F6C84C]" />
+              <span>{environment.name}</span>
+            </button>
+
+            {envMenuOpen && (
+              <div className="parchment-sheet animate-sheet-enter absolute right-0 top-11 z-40 w-68 rounded-2xl p-2 shadow-2xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectEnvironment(environment.id, true);
+                    setEnvMenuOpen(false);
+                  }}
+                  className={`flex min-h-[42px] w-full items-center justify-between rounded-xl px-3 py-1.5 text-left text-xs font-semibold ${
+                    user.preferences.autoDayNight
+                      ? 'bg-[#FCE39E] text-[#1D1810]'
+                      : 'text-[#3E3628] hover:bg-[#F3E4BE]'
+                  }`}
+                >
+                  <div>
+                    <p className="font-bold">Automatic day &amp; night</p>
+                    <p className="text-[10.5px] font-normal text-[#5C4E38]">Follows your local time of day</p>
+                  </div>
+                  {user.preferences.autoDayNight && <Check className="h-3.5 w-3.5 text-[#A4680A]" />}
+                </button>
+                <div className="my-1.5 border-t border-[#D7C7A0]" />
+                {ENVIRONMENTS.map((env) => {
+                  const selected =
+                    !user.preferences.autoDayNight && user.preferences.environmentId === env.id;
+                  return (
+                    <button
+                      key={env.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectEnvironment(env.id, false);
+                        setEnvMenuOpen(false);
+                      }}
+                      className={`flex min-h-[42px] w-full items-center justify-between rounded-xl px-3 py-1.5 text-left text-xs font-semibold ${
+                        selected
+                          ? 'bg-[#FCE39E] text-[#1D1810]'
+                          : 'text-[#3E3628] hover:bg-[#F3E4BE]'
+                      }`}
+                    >
+                      <div className="min-w-0 pr-2">
+                        <p className="truncate font-bold">{env.name}</p>
+                        <p className="truncate text-[10.5px] font-normal text-[#5C4E38]">
+                          {env.subtitle}
+                        </p>
+                      </div>
+                      {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#A4680A]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Mentor rising directly out of the sunlit landscape behind the parchment card */}
+        <div className="relative z-10 mt-1 -mb-7 flex items-center justify-center sm:-mb-8">
+          <MentorAvatar
+            action={tapBubbleVisible && activeBlessing ? activeBlessing.action : 'teach'}
+            interactive={true}
+            onTapReaction={handleMentorTap}
+            reducedMotion={user.preferences.reducedMotion}
+            size="stage"
+          />
+          {tapBubbleVisible && activeBlessing && (
+            <div className="pointer-events-none absolute right-0 top-6 z-30 max-w-[195px] sm:right-1 sm:top-8 sm:max-w-[215px]">
+              <StorybookSpeechBubble text={activeBlessing.text} tailDirection="left" />
+            </div>
+          )}
+        </div>
+
+        {/* Illuminated Cream Parchment Sheet with Floating Session Badge straddling top edge */}
+        <div className="relative z-20">
+          <div className="relative z-30 -mb-4 flex justify-center">
+            <div className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#D99216] bg-gradient-to-b from-[#FFF8E2] to-[#FCE9B6] px-4 py-1.5 text-xs font-bold text-[#1D1810] shadow-[0_6px_16px_rgba(32,22,8,0.2)]">
+              <Clock className="h-3.5 w-3.5 text-[#5C4518]" aria-hidden="true" />
+              <span>5 min per talk · Unlimited sessions</span>
+            </div>
+          </div>
+
+          <ParchmentSheet className="pt-8 sm:pt-9">
+            <div className="px-3 text-center">
+              <h1 className="font-serif text-[26px] font-bold leading-tight text-[#1D1810] sm:text-[32px]">
+                {greeting.headline}
+              </h1>
+              <GoldFlourish className="mt-1.5 w-36" />
+              <p className="mt-2 text-sm font-medium text-[#3E3628] sm:text-[15px]">
+                {greeting.prompt}
+              </p>
+            </div>
+
+            <div className="mt-5 space-y-3">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!user.entitlement.active) {
+                    onRequireSubscription(
+                      'Subscribe to start unlimited real-time Bible voice conversations.'
+                    );
+                    return;
+                  }
+                  setPhase('consent');
+                }}
+                className="btn-gold-gloss flex h-[54px] w-full items-center justify-center gap-2.5 rounded-full px-6 text-base font-bold"
+              >
+                <MessageCircle className="h-5 w-5" />
+                <span>Start a conversation</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenStudy}
+                className="btn-cream-outline flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full px-6 text-base font-bold"
+              >
+                <BookOpen className="h-5 w-5 text-[#3D4B26]" />
+                <span>Explore Scripture</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenGuidanceSettings}
+                className="parchment-tile mt-1 flex min-h-[68px] w-full items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-left"
+              >
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#FCE6AE]">
+                  <StorybookIcon name="graduation" className="h-8 w-8" />
+                </span>
+                <span aria-hidden="true" className="h-9 w-px bg-[#D7C7A0]" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-[#6B5D45]">Guidance style</p>
+                  <p className="font-sans text-[15px] font-bold text-[#1D1810]">
+                    {getGuidanceStyleLabel(user.preferences.guidanceStyle)}
+                  </p>
+                </div>
+                <ChevronRight className="h-5 w-5 shrink-0 text-[#3E3628]" />
+              </button>
+            </div>
+          </ParchmentSheet>
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== MICROPHONE CONSENT ====================
+  if (phase === 'consent') {
+    return (
+      <div className="mx-auto flex min-h-[75vh] max-w-[500px] flex-col justify-center py-4">
+        <div className="relative z-10 -mb-6 flex justify-center">
+          <MentorAvatar
+            action="lean_in"
+            reducedMotion={user.preferences.reducedMotion}
+            size="medium"
+          />
+        </div>
+
+        <ParchmentSheet>
+          <div className="text-center">
+            <h1 className="font-serif text-2xl font-bold text-[#1D1810] sm:text-[28px]">
+              Before we begin your voice session
+            </h1>
+            <GoldFlourish className="mt-1.5 w-36" />
+            <p className="mt-2 text-sm leading-relaxed text-[#3E3628]">
+              Bible Nova Voice uses your microphone only while you are in an active voice conversation.
+            </p>
+          </div>
+
+          <dl className="mt-5 space-y-3 rounded-2xl border border-[#D8C69E] bg-[#FFFDF7] p-4 text-sm">
+            <div>
+              <dt className="font-bold text-[#1D1810]">Why microphone access is needed</dt>
+              <dd className="mt-0.5 text-[#4A4030]">
+                To listen to your questions, reflections, or prayers and reply naturally in real time.
+              </dd>
+            </div>
+            <div className="border-t border-[#EAE0C8] pt-3">
+              <dt className="font-bold text-[#1D1810]">When recording starts and stops</dt>
+              <dd className="mt-0.5 text-[#4A4030]">
+                Listening begins only after you continue and stops immediately when you mute, switch to keyboard, background the app, or end the session.
+              </dd>
+            </div>
+            <div className="border-t border-[#EAE0C8] pt-3">
+              <dt className="font-bold text-[#1D1810]">How your voice is processed</dt>
+              <dd className="mt-0.5 text-[#4A4030]">
+                Audio is streamed securely to generate your mentor&apos;s response and is not stored as raw audio recordings by default.
+              </dd>
+            </div>
+          </dl>
+
+          <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => void startActiveSession('voice')}
+              className="btn-gold-gloss flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold"
+            >
+              <Mic className="h-4 w-4" />
+              <span>Continue to microphone</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void startActiveSession('keyboard')}
+              className="btn-cream-outline flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold"
+            >
+              <Keyboard className="h-4 w-4 text-[#3D4B26]" />
+              <span>Use keyboard</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPhase('home')}
+            className="mt-3 h-10 w-full text-sm font-semibold text-[#5C4E38] hover:text-[#1D1810]"
+          >
+            Cancel
+          </button>
+        </ParchmentSheet>
+      </div>
+    );
+  }
+
+  // ==================== ACTIVE TALK SESSION (IMMERSIVE FULL-BLEED SANCTUARY) ====================
+  if (phase === 'active') {
+    const isFinal30s = secondsLeft <= 30;
+    return (
+      <div className="fixed inset-0 z-40 flex flex-col overflow-hidden text-[#1D1810]">
+        <BiblicalEnvironment
+          environment={environment}
+          animationsEnabled={user.preferences.environmentalAnimations}
+          reducedMotion={user.preferences.reducedMotion}
+          fixedBackdrop={false}
+        />
+
+        {/* Olive-glass Session Header */}
+        <header className="pt-safe nav-olive-glass relative z-20 flex items-center justify-between gap-3 border-b px-4 py-3 text-[#FFFDF7] sm:px-6">
+          <div className="flex items-center gap-3">
+            <span
+              data-testid="session-timer"
+              className={`rounded-full border px-3 py-1 font-mono text-xs font-bold tabular-nums sm:text-sm ${
+                isFinal30s
+                  ? 'border-amber-300 bg-amber-500/25 text-amber-100'
+                  : 'border-[#F3C857]/55 bg-[#FFF6DC]/15 text-[#FFF8E4]'
+              }`}
+            >
+              {formatCountdown(secondsLeft)} left
+            </span>
+            <span
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F2E9D2]"
+              aria-live="polite"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${
+                  status === 'Speaking...' || status === 'Listening...'
+                    ? 'animate-pulse bg-[#F6CB5B]'
+                    : status === 'Reflecting...'
+                      ? 'animate-pulse bg-[#A6C96E]'
+                      : status === 'Connection interrupted'
+                        ? 'bg-amber-400'
+                        : 'bg-[#8DB85A]'
+                }`}
+              />
+              <span>{status}</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCaptionsEnabled((v) => !v)}
+              aria-pressed={captionsEnabled}
+              className={`inline-flex h-10 items-center rounded-full px-3.5 text-xs font-bold transition-colors whitespace-nowrap ${
+                captionsEnabled
+                  ? 'nav-gold-active text-[#1D1810]'
+                  : 'border border-[#F6EFDF]/25 text-[#F6EFDF] hover:bg-white/10'
+              }`}
+            >
+              Captions
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open transcript"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#F6EFDF]/90 hover:bg-white/15"
+            >
+              <FileText className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setReportOpen(true);
+                setReportSubmitted(false);
+              }}
+              aria-label="Report AI response"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#F6EFDF]/90 hover:bg-white/15"
+            >
+              <Flag className="h-5 w-5" />
+            </button>
+          </div>
+        </header>
+
+        {/* Center Stage — Intact live caption card first + expandable Scripture + viewport-aware mentor stage */}
+        <main className="relative z-20 flex min-h-0 flex-1 flex-col items-center overflow-hidden px-4 pt-2 pb-0 sm:px-6">
+          <div className="flex h-full min-h-0 w-full max-w-2xl flex-col items-center gap-2">
+            <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-start gap-2 overflow-y-auto px-1 pt-0.5 pb-1">
+              {sessionError && (
+                <div
+                  role="alert"
+                  className="flex w-full shrink-0 items-center justify-between gap-3 rounded-2xl border border-[#D9822B] bg-[#FFF4E0]/95 px-4 py-3 text-xs font-semibold text-[#6F3809] shadow-lg backdrop-blur"
+                >
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-[#B85C0B]" />
+                    <span>{sessionError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSessionError(null)}
+                    aria-label="Dismiss error"
+                    className="p-1 text-[#6F3809] hover:text-[#1D1810]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+
+              {captionsEnabled && liveCaption && (
+                <div className="parchment-sheet flex w-full max-w-xl shrink-0 flex-col rounded-[22px] px-5 py-3 text-center">
+                  <div
+                    ref={captionScrollRef}
+                    className="max-h-[min(132px,20vh)] overflow-y-auto overscroll-contain px-1"
+                  >
+                    <p className="font-serif text-[15px] font-medium leading-relaxed text-[#1D1810] sm:text-base">
+                      {liveCaption}
+                    </p>
+                  </div>
+                  {(activeScriptures.length > 0 || ttsRetryText) && (
+                    <div className="mt-2 flex flex-wrap items-center justify-center gap-2 border-t border-[#E6D6AE]/80 pt-2">
+                      {activeScriptures.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setScriptureExpanded((v) => !v)}
+                          aria-expanded={scriptureExpanded}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AE68]/70 bg-[#FAF0D8] px-3 py-1 text-xs font-bold text-[#5E4114] transition-colors hover:bg-[#F3E2BA]"
+                        >
+                          <BookOpen className="h-3.5 w-3.5 text-[#B4740E]" aria-hidden="true" />
+                          <span>{activeScriptures[0].reference}</span>
+                          <span className="text-[11px] font-semibold text-[#8C5B12]">
+                            {scriptureExpanded ? 'Hide verse' : 'Read verse'}
+                          </span>
+                        </button>
+                      )}
+                      {ttsRetryText && (
+                        <button
+                          type="button"
+                          onClick={handleRetryTts}
+                          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-[#9C610B] hover:underline"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span>Retry voice playback</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeScriptures.length > 0 && (!captionsEnabled || !liveCaption || scriptureExpanded) && (
+                <div className="w-full max-w-xl shrink-0 space-y-2">
+                  {activeScriptures.slice(0, 1).map((sc) => (
+                    <ScriptureCard key={sc.reference} scripture={sc} compact variant="parchment" />
+                  ))}
+                </div>
+              )}
+
+              {reflectionHint && (!captionsEnabled || !liveCaption) && (
+                <p className="max-w-lg shrink-0 rounded-full border border-[#D99216]/60 bg-[#FFF8E4]/92 px-4 py-1.5 text-center text-xs font-semibold text-[#4A3614] shadow-sm">
+                  Reflection: {reflectionHint}
+                </p>
+              )}
+              {messages.length === 0 && !sendingTurn && !liveCaption && (
+                <div className="animate-sheet-enter flex w-full max-w-xl shrink-0 flex-col items-center gap-2.5 pt-2">
+                  <div className="rounded-full border border-[#F5D687]/45 bg-[#2A331C]/75 px-4 py-1.5 text-center text-xs font-semibold text-[#FFFDF7] backdrop-blur-md">
+                    Tap a prompt below, speak aloud, or write what is on your heart
+                  </div>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {QUICK_TALK_STARTERS.map((starter) => (
+                      <button
+                        key={starter}
+                        type="button"
+                        onClick={() => void sendTextMessage(starter)}
+                        className="parchment-tile inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-[#1D1810] shadow-md"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-[#C87E0F]" aria-hidden="true" />
+                        <span>{starter}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-end justify-center">
+              <MentorAvatar
+                action={mentorAction}
+                getAudioRms={getMentorRms}
+                isSpeakingAudio={isSpeakingAudio}
+                reducedMotion={user.preferences.reducedMotion}
+                size="stage"
+                className="!w-[clamp(128px,26vh,264px)]"
+              />
+            </div>
+          </div>
+        </main>
+
+        {/* Bottom Olive-Glass Controls Bar */}
+        <footer className="pb-safe nav-olive-glass relative z-20 border-t px-4 pt-2.5 text-[#FFFDF7] sm:px-6">
+          <div className="mx-auto max-w-2xl space-y-2.5">
+            <div className="mx-auto w-full max-w-md">
+              <AudioWaveform
+                active={isSpeakingAudio || micCapturing}
+                getEnergy={getWaveformEnergy}
+                reducedMotion={user.preferences.reducedMotion}
+                label={isSpeakingAudio ? 'Mentor speaking waveform' : 'Microphone waveform'}
+              />
+            </div>
+
+            {inputMode === 'keyboard' && (
+              <form onSubmit={handleSendKeyboardMessage} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={textDraft}
+                  onChange={(e) => setTextDraft(e.target.value)}
+                  placeholder="Share what is on your heart or ask about Scripture..."
+                  aria-label="Message your Bible mentor"
+                  className="parchment-input h-12 flex-1 rounded-full px-4 text-sm font-medium"
+                />
+                {textDraft && (
+                  <button
+                    type="button"
+                    onClick={handleDiscardRecording}
+                    aria-label="Discard draft"
+                    className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#F6EFDF]/30 bg-white/10 text-[#F6EFDF] hover:bg-white/20"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={!textDraft.trim() || sendingTurn}
+                  aria-label="Send message"
+                  className="btn-gold-gloss inline-flex h-12 w-12 items-center justify-center rounded-full disabled:opacity-45"
+                >
+                  <Send className="h-5 w-5" />
+                </button>
+              </form>
+            )}
+
+            {recordingFallback && (
+              <div className="flex items-center justify-between rounded-full border border-[#F3C55A]/60 bg-[#FFF8E4] px-4 py-2 text-[#1D1810]">
+                <span className="text-xs font-bold">Recording voice note...</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDiscardRecording}
+                    className="min-h-[36px] rounded-full px-3 text-xs font-semibold text-[#5C4E38] hover:bg-[#EFE2C0]"
+                  >
+                    Discard
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleFinishFallbackRecording}
+                    className="btn-gold-gloss min-h-[36px] rounded-full px-4 text-xs font-bold"
+                  >
+                    Transcribe
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+              {/* Mic mute */}
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !micMuted;
+                  setMicMuted(next);
+                  liveClientRef.current?.setMicMuted(next);
+                }}
+                aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'}
+                className={`inline-flex h-11 min-w-[48px] items-center justify-center gap-2 rounded-full border px-4 text-xs font-bold transition-colors ${
+                  micMuted
+                    ? 'border-amber-300/70 bg-amber-900/50 text-amber-100'
+                    : 'border-[#F6EFDF]/28 bg-white/10 text-[#FFFDF7] hover:bg-white/20'
+                }`}
+              >
+                {micMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#F8CD56]" />}
+                <span className="hidden sm:inline">{micMuted ? 'Mic off' : 'Mic on'}</span>
+              </button>
+
+              {/* Speaker mute */}
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !speakerMuted;
+                  setSpeakerMuted(next);
+                  playerRef.current?.setMuted(next);
+                }}
+                aria-label={speakerMuted ? 'Unmute speaker' : 'Mute speaker'}
+                className={`inline-flex h-11 min-w-[48px] items-center justify-center gap-2 rounded-full border px-4 text-xs font-bold transition-colors ${
+                  speakerMuted
+                    ? 'border-amber-300/70 bg-amber-900/50 text-amber-100'
+                    : 'border-[#F6EFDF]/28 bg-white/10 text-[#FFFDF7] hover:bg-white/20'
+                }`}
+              >
+                {speakerMuted ? (
+                  <VolumeX className="h-4 w-4" />
+                ) : (
+                  <Volume2 className="h-4 w-4 text-[#F8CD56]" />
+                )}
+                <span className="hidden sm:inline">{speakerMuted ? 'Muted' : 'Audio'}</span>
+              </button>
+
+              {/* Voice / Keyboard toggle */}
+              <button
+                type="button"
+                onClick={handleToggleMode}
+                aria-label={inputMode === 'voice' ? 'Switch to keyboard' : 'Switch to voice'}
+                className="inline-flex h-11 min-w-[48px] items-center justify-center gap-2 rounded-full border border-[#F6EFDF]/28 bg-white/10 px-4 text-xs font-bold text-[#FFFDF7] hover:bg-white/20"
+              >
+                {inputMode === 'voice' ? (
+                  <>
+                    <Keyboard className="h-4 w-4 text-[#F8CD56]" />
+                    <span>Keyboard</span>
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-4 w-4 text-[#F8CD56]" />
+                    <span>Voice</span>
+                  </>
+                )}
+              </button>
+
+              {/* Stop reply (barge-in) */}
+              {isSpeakingAudio && (
+                <button
+                  type="button"
+                  onClick={handleStopReply}
+                  aria-label="Stop mentor reply"
+                  className="btn-gold-gloss inline-flex h-11 items-center justify-center gap-2 rounded-full px-4 text-xs font-bold"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                  <span>Stop reply</span>
+                </button>
+              )}
+
+              {/* End Session */}
+              <button
+                type="button"
+                onClick={() => void transitionToReflection()}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#A83C34] px-4 text-xs font-bold text-white shadow-md transition-colors hover:bg-[#BF483F]"
+              >
+                <PhoneOff className="h-4 w-4" />
+                <span>End session</span>
+              </button>
+            </div>
+          </div>
+        </footer>
+
+        {/* Transcript Drawer */}
+        {drawerOpen && (
+          <div
+            className="fixed inset-0 z-50 flex justify-end bg-[#181E12]/65 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Conversation transcript"
+          >
+            <div className="parchment-sheet flex h-full w-full max-w-md flex-col rounded-none border-l border-[#D5C39C]">
+              <div className="flex items-center justify-between border-b border-[#D5C39C] px-5 py-4">
+                <h2 className="font-serif text-lg font-bold text-[#1D1810]">Transcript</h2>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  aria-label="Close transcript"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#C6B892] bg-[#FFFDF7] text-[#3E3628]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="flex-1 space-y-3 overflow-y-auto p-5">
+                {messages.length === 0 ? (
+                  <p className="text-sm text-[#5C4E38]">
+                    Your conversation transcript will appear here as you speak or write.
+                  </p>
+                ) : (
+                  messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`rounded-2xl p-3.5 text-sm leading-relaxed ${
+                        m.role === 'user'
+                          ? 'ml-6 border border-[#D99216]/50 bg-[#FCE8B2] text-[#1D1810]'
+                          : 'mr-6 border border-[#D8C69E] bg-[#FFFDF7] text-[#1D1810]'
+                      }`}
+                    >
+                      <p className="mb-1 text-xs font-bold text-[#7A5615]">
+                        {m.role === 'user' ? firstName : 'Bible Nova Voice'}
+                      </p>
+                      <p className={m.role === 'mentor' ? 'font-serif' : ''}>{m.text}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Report Response Modal */}
+        {reportOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#181E12]/65 p-4 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Report AI response"
+          >
+            <ParchmentSheet showSprigs={false} className="w-full max-w-md">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif text-xl font-bold text-[#1D1810]">Report a response</h2>
+                <button
+                  type="button"
+                  onClick={() => setReportOpen(false)}
+                  aria-label="Close report dialog"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#C6B892] bg-[#FFFDF7] text-[#3E3628]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              {reportSubmitted ? (
+                <div className="mt-4 space-y-4">
+                  <p className="text-sm text-[#3E3628]">
+                    Thank you for letting us know. Your report has been recorded for review.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(false)}
+                    className="btn-gold-gloss h-11 w-full rounded-full text-sm font-bold"
+                  >
+                    Done
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmitReport} className="mt-4 space-y-4">
+                  <label htmlFor="report-reason" className="block text-sm font-medium text-[#3E3628]">
+                    What felt inaccurate, unhelpful, or concerning?
+                  </label>
+                  <textarea
+                    id="report-reason"
+                    rows={3}
+                    required
+                    value={reportReason}
+                    onChange={(e) => setReportReason(e.target.value)}
+                    placeholder="Share a brief note..."
+                    className="parchment-input w-full rounded-2xl p-3 text-sm"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setReportOpen(false)}
+                      className="btn-cream-outline h-11 rounded-full px-5 text-sm font-bold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn-gold-gloss h-11 rounded-full px-5 text-sm font-bold"
+                    >
+                      Submit report
+                    </button>
+                  </div>
+                </form>
+              )}
+            </ParchmentSheet>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ==================== SESSION REFLECTION ====================
+  return (
+    <div className="mx-auto max-w-[600px] pb-8">
+      <div className="relative z-10 -mb-6 flex justify-center">
+        <MentorAvatar
+          action="pray"
+          reducedMotion={user.preferences.reducedMotion}
+          size="medium"
+        />
+      </div>
+
+      <ParchmentSheet>
+        <div className="text-center">
+          <div className="mx-auto mb-1 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#9A630D]">
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Session Reflection</span>
+          </div>
+          <h1 className="font-serif text-2xl font-bold text-[#1D1810] sm:text-3xl">
+            {recapLoading ? 'Preparing your reflection...' : recap?.title || 'Time in Scripture'}
+          </h1>
+          <GoldFlourish className="mt-1.5 w-36" />
+        </div>
+
+        {recapLoading ? (
+          <div className="mt-6 space-y-3">
+            <div className="h-18 animate-pulse rounded-2xl bg-[#EEDFB8]" />
+            <div className="h-24 animate-pulse rounded-2xl bg-[#EEDFB8]" />
+            <div className="h-16 animate-pulse rounded-2xl bg-[#EEDFB8]" />
+          </div>
+        ) : (
+          recap && (
+            <div className="mt-5 space-y-4">
+              <section className="rounded-2xl border border-[#D8C69E] bg-[#FFFDF7] p-4">
+                <h2 className="text-xs font-bold uppercase tracking-wide text-[#8C5B14]">
+                  What we explored
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-[#2D2418] sm:text-base">
+                  {recap.whatWeExplored}
+                </p>
+              </section>
+
+              {Array.isArray(recap.scriptureToRemember) && recap.scriptureToRemember.length > 0 && (
+                <section className="space-y-2.5">
+                  <h2 className="text-xs font-bold uppercase tracking-wide text-[#8C5B14]">
+                    Scripture to remember
+                  </h2>
+                  {recap.scriptureToRemember.map((sc) => (
+                    <ScriptureCard key={sc.reference} scripture={sc} variant="parchment" />
+                  ))}
+                </section>
+              )}
+
+              <section className="parchment-tile-selected rounded-2xl p-4">
+                <h2 className="text-xs font-bold uppercase tracking-wide text-[#7E500A]">
+                  Today&apos;s takeaway
+                </h2>
+                <p className="mt-1.5 font-serif text-base font-medium leading-relaxed text-[#1D1810]">
+                  {recap.todaysTakeaway}
+                </p>
+              </section>
+
+              <section className="rounded-2xl border border-[#D8C69E] bg-[#FFFDF7] p-4">
+                <h2 className="text-xs font-bold uppercase tracking-wide text-[#4D6429]">
+                  A moment to reflect
+                </h2>
+                <p className="mt-1.5 font-serif text-sm italic leading-relaxed text-[#3E3628]">
+                  {recap.momentToReflect}
+                </p>
+              </section>
+
+              {!savedToJournal && (
+                <div>
+                  <label htmlFor="reflection-note" className="mb-1.5 block text-xs font-semibold text-[#5C4E38]">
+                    Personal reflection note (optional — saved only if you choose Save to Journal)
+                  </label>
+                  <textarea
+                    id="reflection-note"
+                    rows={3}
+                    value={journalNote}
+                    onChange={(e) => setJournalNote(e.target.value)}
+                    placeholder="Write a personal thought or prayer to keep in your Spiritual Journal..."
+                    className="parchment-input w-full rounded-2xl p-3.5 text-sm"
+                  />
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2.5 pt-2 sm:flex-row">
+                <button
+                  type="button"
+                  disabled={savedToJournal || savingJournal}
+                  onClick={handleSaveToJournal}
+                  className="btn-gold-gloss flex h-[50px] flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold disabled:opacity-65"
+                >
+                  {savedToJournal ? (
+                    <>
+                      <Check className="h-4 w-4" />
+                      <span>Saved to Journal</span>
+                    </>
+                  ) : (
+                    <span>{savingJournal ? 'Saving...' : 'Save to Journal'}</span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPhase('consent')}
+                  className="btn-cream-outline flex h-[50px] flex-1 items-center justify-center rounded-full px-5 text-sm font-bold"
+                >
+                  Start another conversation
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPhase('home')}
+                  className="flex h-[50px] items-center justify-center rounded-full border border-[#C6B892] bg-[#FFFDF7]/70 px-5 text-sm font-semibold text-[#3E3628] hover:text-[#1D1810]"
+                >
+                  Return home
+                </button>
+              </div>
+            </div>
+          )
+        )}
+      </ParchmentSheet>
+    </div>
+  );
+}

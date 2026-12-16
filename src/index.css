@@ -1,0 +1,383 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Lora", Georgia, "Times New Roman", serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+
+  --color-forest-950: #171C17;
+  --color-forest-900: #1E2618;
+  --color-forest-850: #26301E;
+  --color-forest-800: #2E3A24;
+  --color-forest-700: #4C583E;
+  --color-parchment-50: #FFFDF7;
+  --color-parchment-100: #FCF4E1;
+  --color-parchment-200: #F5E7C6;
+  --color-parchment-300: #D8C9A4;
+  --color-parchment-400: #8D8569;
+  --color-gold-400: #F6CB5B;
+  --color-gold-500: #E5A023;
+  --color-gold-600: #C87E0F;
+  --color-sage-500: #7A8F58;
+  --color-ink-950: #1D1810;
+  --color-ink-800: #3E3628;
+  --color-ink-600: #665E4B;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #1D2417;
+    color: #1D1810;
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #D99216;
+    outline-offset: 2px;
+  }
+}
+
+/* Signature illuminated parchment & honey-gold sanctuary surfaces */
+.parchment-sheet {
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 253, 246, 0.72) 0%, rgba(255, 253, 246, 0) 60%),
+    linear-gradient(180deg, #FDF7E8 0%, #FAF0D8 58%, #F3E3BF 100%);
+  border: 1.5px solid rgba(235, 219, 178, 0.94);
+  box-shadow:
+    0 22px 54px rgba(18, 22, 12, 0.44),
+    0 4px 14px rgba(18, 22, 12, 0.18),
+    inset 0 2px 0 rgba(255, 255, 255, 0.88);
+  color: #1D1810;
+}
+
+.parchment-tile {
+  background: linear-gradient(180deg, #FFFDF8 0%, #FAF3E2 100%);
+  border: 1.25px solid #C8BC9B;
+  box-shadow: 0 2px 8px rgba(48, 39, 19, 0.06);
+  color: #1D1810;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.parchment-tile:hover {
+  border-color: #D89A2B;
+  background: linear-gradient(180deg, #FFFDF8 0%, #FDF2D0 100%);
+  box-shadow: 0 6px 16px rgba(140, 91, 20, 0.12);
+  transform: translateY(-1px);
+}
+
+.parchment-tile:active {
+  transform: translateY(0) scale(0.992);
+}
+
+.parchment-tile-selected {
+  background: linear-gradient(180deg, #FFF5CC 0%, #FCE08E 100%);
+  border: 2px solid #D99216;
+  box-shadow:
+    0 6px 16px rgba(217, 146, 22, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  color: #1D1810;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.parchment-input {
+  background: #FFFDF7;
+  border: 1.35px solid #8E8765;
+  color: #1D1810;
+  box-shadow: inset 0 1px 3px rgba(30, 24, 16, 0.06);
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.parchment-input::placeholder {
+  color: #7D755C;
+}
+
+.parchment-input:focus {
+  border-color: #D99216;
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(217, 146, 22, 0.16);
+}
+
+.btn-gold-gloss {
+  background: linear-gradient(180deg, #FBD46C 0%, #EAA424 54%, #CE800B 100%);
+  color: #1E170B;
+  border: 1px solid #C47A0A;
+  box-shadow:
+    0 7px 20px rgba(164, 102, 8, 0.36),
+    inset 0 1.5px 0 rgba(255, 248, 214, 0.9);
+  transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+
+.btn-gold-gloss:hover:not(:disabled) {
+  background: linear-gradient(180deg, #FCE07E 0%, #F1B136 54%, #D98B14 100%);
+  box-shadow:
+    0 10px 24px rgba(164, 102, 8, 0.42),
+    inset 0 1.5px 0 rgba(255, 250, 222, 0.95);
+  transform: translateY(-1px);
+}
+
+.btn-gold-gloss:active:not(:disabled) {
+  transform: translateY(0) scale(0.988);
+}
+
+.btn-cream-outline {
+  background: linear-gradient(180deg, #FFFDF8 0%, #F8EFDA 100%);
+  color: #1E1A11;
+  border: 1.5px solid #5D5A38;
+  box-shadow: 0 2px 8px rgba(30, 24, 16, 0.08);
+  transition: transform 150ms ease, border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.btn-cream-outline:hover:not(:disabled) {
+  background: #FFFFFF;
+  border-color: #3E3B21;
+  box-shadow: 0 5px 14px rgba(30, 24, 16, 0.12);
+  transform: translateY(-1px);
+}
+
+.btn-cream-outline:active:not(:disabled) {
+  transform: translateY(0) scale(0.99);
+}
+
+.nav-olive-glass {
+  background: linear-gradient(180deg, rgba(42, 51, 30, 0.94) 0%, rgba(26, 33, 18, 0.98) 100%);
+  border-color: rgba(230, 198, 138, 0.34);
+}
+
+.nav-gold-active {
+  background: linear-gradient(180deg, #FCE08E 0%, #E6A328 100%);
+  color: #1D170B;
+  box-shadow:
+    0 4px 14px rgba(229, 160, 35, 0.4),
+    inset 0 1px 0 rgba(255, 250, 224, 0.9);
+}
+
+@keyframes sheet-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-sheet-enter {
+  animation: sheet-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Android / mobile safe-area helpers */
+.pb-safe {
+  padding-bottom: max(0.6rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+/* Subtle mentor breathing, pure-opacity pose crossfade, and environmental animations */
+@keyframes mentor-breathe {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -1.6px, 0) scale(1.003);
+  }
+}
+
+@keyframes mentor-breathe-calm {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -1px, 0) scale(1.002);
+  }
+}
+
+@keyframes pose-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes pose-out {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes dust-float {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.16;
+  }
+  50% {
+    transform: translate3d(10px, -18px, 0);
+    opacity: 0.52;
+  }
+  100% {
+    transform: translate3d(-4px, -36px, 0);
+    opacity: 0.1;
+  }
+}
+
+@keyframes cloud-drift {
+  0% {
+    transform: translate3d(-2%, 0, 0);
+  }
+  50% {
+    transform: translate3d(2%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-2%, 0, 0);
+  }
+}
+
+@keyframes leaf-sway {
+  0%, 100% {
+    transform: rotate(-1.2deg);
+  }
+  50% {
+    transform: rotate(1.4deg);
+  }
+}
+
+@keyframes candle-flicker {
+  0%, 100% {
+    opacity: 0.3;
+  }
+  40% {
+    opacity: 0.44;
+  }
+  70% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes water-shimmer {
+  0%, 100% {
+    opacity: 0.14;
+    transform: translate3d(-1.5%, 0, 0);
+  }
+  50% {
+    opacity: 0.3;
+    transform: translate3d(1.5%, 0, 0);
+  }
+}
+
+@keyframes star-twinkle {
+  0%, 100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.animate-mentor-breathe {
+  animation: mentor-breathe 5.6s ease-in-out infinite;
+}
+
+.animate-mentor-breathe-calm {
+  animation: mentor-breathe-calm 6.8s ease-in-out infinite;
+}
+
+.animate-pose-in {
+  animation: pose-in 180ms ease-out both;
+}
+
+.animate-pose-out {
+  animation: pose-out 175ms ease-out both;
+}
+
+.animate-dust-float {
+  animation: dust-float 11s ease-in-out infinite;
+}
+
+.animate-cloud-drift {
+  animation: cloud-drift 28s ease-in-out infinite;
+}
+
+.animate-leaf-sway {
+  animation: leaf-sway 7s ease-in-out infinite;
+  transform-origin: top left;
+}
+
+.animate-candle-flicker {
+  animation: candle-flicker 3.8s ease-in-out infinite;
+}
+
+.animate-water-shimmer {
+  animation: water-shimmer 6.5s ease-in-out infinite;
+}
+
+.animate-star-twinkle {
+  animation: star-twinkle 4.8s ease-in-out infinite;
+}
+
+/* Reduced motion enforcement */
+@media (prefers-reduced-motion: reduce) {
+  .animate-mentor-breathe,
+  .animate-mentor-breathe-calm,
+  .animate-pose-in,
+  .animate-pose-out,
+  .animate-dust-float,
+  .animate-cloud-drift,
+  .animate-leaf-sway,
+  .animate-candle-flicker,
+  .animate-water-shimmer,
+  .animate-star-twinkle,
+  .animate-sheet-enter {
+    animation: none !important;
+  }
+}
+
+.reduced-motion .animate-mentor-breathe,
+.reduced-motion .animate-mentor-breathe-calm,
+.reduced-motion .animate-pose-in,
+.reduced-motion .animate-pose-out,
+.reduced-motion .animate-dust-float,
+.reduced-motion .animate-cloud-drift,
+.reduced-motion .animate-leaf-sway,
+.reduced-motion .animate-candle-flicker,
+.reduced-motion .animate-water-shimmer,
+.reduced-motion .animate-star-twinkle,
+.reduced-motion .animate-sheet-enter {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Warm subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(29, 36, 23, 0.3);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(212, 174, 104, 0.45);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(230, 198, 138, 0.7);
+}
