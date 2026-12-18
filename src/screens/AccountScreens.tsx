@@ -1,3 +1,4 @@
+import { useScreenScroll } from '../hooks/useScreenScroll';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
@@ -156,6 +157,7 @@ export function AccountScreens({
   onJournalCleared: () => void;
 }) {
   const [section, setSection] = useState<AccountSection>(initialSection);
+  useScreenScroll(section);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -488,8 +490,8 @@ export function AccountScreens({
   // ==================== MAIN YOU MENU (Matches 1227fd81 Mockup 1:1) ====================
   if (section === 'menu') {
     return (
-      <div className="mx-auto flex w-full max-w-[490px] flex-col pt-8 pb-6 lg:max-w-[560px]">
-        <div className="parchment-sheet relative rounded-[30px] px-4 pt-4 pb-5 sm:px-6 sm:pt-5">
+      <div className="mx-auto flex w-full max-w-[490px] flex-col pt-4 sm:pt-8 lg:max-w-[560px] lg:pb-6">
+        <div className="parchment-sheet relative rounded-[30px] px-3 pt-3 pb-3 sm:px-6 sm:pt-5">
           {/* Botanical olive sprigs */}
           <OliveSprig side="left" className="absolute -left-0.5 top-16 h-13 w-9 opacity-85" />
           <OliveSprig side="right" className="absolute -right-0.5 top-12 h-14 w-10 opacity-85" />
@@ -536,7 +538,7 @@ export function AccountScreens({
               clearFeedback();
               setSection('profile');
             }}
-            className="parchment-tile-selected relative z-10 mt-4 flex min-h-[64px] w-full items-center gap-3 rounded-[20px] px-3.5 py-2.5 text-left"
+            className="parchment-tile-selected relative z-10 mt-2.5 flex min-h-[58px] w-full items-center gap-2 rounded-[20px] px-3 py-1.5 text-left"
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FAD97A]/70">
               <StorybookIcon name="target" className="h-7 w-7" />
@@ -617,7 +619,7 @@ export function AccountScreens({
           )}
 
           {/* Stacked Cream Settings Rows — single-line crisp alignment */}
-          <nav aria-label="Account settings" className="relative z-10 mt-3 space-y-1.5">
+          <nav aria-label="Account settings" className="relative z-10 mt-2 space-y-1.5">
             {stackedRows.map((row) => {
               const Icon = row.icon;
               return (
@@ -628,12 +630,12 @@ export function AccountScreens({
                     clearFeedback();
                     setSection(row.id);
                   }}
-                  className="parchment-tile flex min-h-[50px] w-full items-center gap-2 rounded-2xl px-2.5 py-2 text-left sm:gap-3 sm:px-3.5"
+                  className="parchment-tile flex min-h-12 w-full items-center gap-2 rounded-2xl px-2.5 py-1 text-left sm:gap-3 sm:px-3.5"
                 >
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FCE6AE] text-[#7A4B0C]">
                     <Icon className="h-4 w-4" />
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-[#1D1810] sm:text-[15px]">
+                  <span className="min-w-0 flex-1 text-sm leading-tight font-bold text-[#1D1810] sm:text-[15px]">
                     {row.title}
                   </span>
 
@@ -641,7 +643,7 @@ export function AccountScreens({
                     <>
                       <span aria-hidden="true" className="h-5 w-px shrink-0 bg-[#D7C7A0]" />
                       <span
-                        className={`flex shrink-0 items-center gap-1 whitespace-nowrap text-[11.5px] font-bold sm:text-xs ${
+                        className={`flex max-w-[40%] items-center gap-1 text-right text-xs font-bold sm:text-xs ${
                           row.isSubscription && user.entitlement.active
                             ? 'text-[#216D32]'
                             : 'text-[#3E3628]'
@@ -662,7 +664,7 @@ export function AccountScreens({
           </nav>
 
           {/* Compact account footer + Sign out */}
-          <div className="relative z-10 mt-4 flex items-center justify-between border-t border-[#D7C7A0] px-1 pt-3">
+          <div className="relative z-10 mt-2 flex items-center justify-between gap-2 border-t border-[#D7C7A0] px-1 pt-2">
             <div className="min-w-0">
               <p className="truncate text-xs font-bold text-[#1D1810]">{user.name}</p>
               <p className="truncate text-[11px] text-[#5C4E38]">{user.email}</p>
@@ -670,7 +672,7 @@ export function AccountScreens({
             <button
               type="button"
               onClick={handleSignOut}
-              className="btn-cream-outline inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-bold"
+              className="btn-cream-outline inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-bold"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>Sign out</span>
@@ -683,7 +685,7 @@ export function AccountScreens({
 
   // ==================== SUB-SECTIONS ====================
   return (
-    <div className="mx-auto flex w-full max-w-[620px] flex-col gap-4 pb-8">
+    <div className="mx-auto flex w-full max-w-[620px] flex-col gap-2 sm:gap-4 lg:pb-8">
       <button
         type="button"
         onClick={() => {
@@ -972,7 +974,7 @@ export function AccountScreens({
               ).map((item) => (
                 <label
                   key={item.key}
-                  className="parchment-tile flex min-h-[60px] cursor-pointer items-center justify-between gap-4 rounded-2xl px-4 py-3"
+                  className="parchment-tile flex min-h-[60px] cursor-pointer items-center justify-between gap-3 rounded-2xl px-3 py-2 sm:px-4 sm:py-3"
                 >
                   <div>
                     <p className="text-sm font-bold text-[#1D1810]">{item.title}</p>
@@ -982,7 +984,7 @@ export function AccountScreens({
                     type="checkbox"
                     checked={user.preferences[item.key]}
                     onChange={(e) => void updatePref({ [item.key]: e.target.checked })}
-                    className="h-5 w-5 accent-[#D99216]"
+                    className="h-5 w-5 shrink-0 accent-[#D99216]"
                   />
                 </label>
               ))}
@@ -990,7 +992,7 @@ export function AccountScreens({
 
             <div className="space-y-2.5">
               <p className="text-sm font-bold text-[#1D1810]">Mentor voice</p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-2">
                 {VOICES.map((v) => {
                   const selected = user.preferences.voiceName === v.id;
                   return (
@@ -998,7 +1000,7 @@ export function AccountScreens({
                       key={v.id}
                       type="button"
                       onClick={() => void updatePref({ voiceName: v.id })}
-                      className={`flex min-h-[58px] items-center justify-between rounded-2xl px-4 py-2.5 text-left ${
+                      className={`flex min-h-[58px] items-center justify-between rounded-2xl px-2.5 py-2 sm:px-4 text-left ${
                         selected ? 'parchment-tile-selected' : 'parchment-tile'
                       }`}
                     >
@@ -1035,15 +1037,10 @@ export function AccountScreens({
             </div>
 
             {/* Interactive Mentor Action Sheet Viewer */}
-            <div className="space-y-3 border-t border-[#DECFA8] pt-5">
-              <div className="text-center">
-                <h2 className="font-serif text-xl font-bold text-[#1D1810]">
-                  Mentor Action Sheet
-                </h2>
-                <p className="mt-1 text-xs text-[#5C4E38]">
-                  Tap any action below to preview it live and review the full model sheet.
-                </p>
-              </div>
+            <details className="space-y-3 border-t border-[#DECFA8]">
+              <summary className="cursor-pointer py-3 font-serif text-lg font-bold">
+                Preview mentor animations
+              </summary>
 
               <div className="flex flex-col items-center rounded-2xl border border-[#DFC996] bg-[#FAF0D8]/90 px-4 py-4">
                 <MentorAvatar
@@ -1052,6 +1049,7 @@ export function AccountScreens({
                   getAudioRms={previewSpeaking ? getPreviewSpeechRms : undefined}
                   reducedMotion={user.preferences.reducedMotion}
                   size="medium"
+                  className="preview-mentor"
                 />
                 <p className="mt-2 text-xs font-bold text-[#1D1810]">
                   {previewSpeaking
@@ -1128,7 +1126,7 @@ export function AccountScreens({
                   />
                 </div>
               </div>
-            </div>
+            </details>
           </div>
         </ParchmentSheet>
       )}
@@ -1147,11 +1145,11 @@ export function AccountScreens({
               </p>
             </div>
 
-            <label className="parchment-tile flex min-h-[60px] cursor-pointer items-center justify-between gap-4 rounded-2xl px-4 py-3">
+            <label className="parchment-tile flex min-h-[60px] cursor-pointer items-center justify-between gap-3 rounded-2xl px-3 py-2 sm:px-4 sm:py-3">
               <div>
                 <p className="text-sm font-bold text-[#1D1810]">Automatic day &amp; night sync</p>
                 <p className="text-xs text-[#5C4E38]">
-                  Shift naturally from morning Garden of Peace to evening Candlelit Sanctuary and night Under the Stars.
+                  Change the scenery with the time of day.
                 </p>
               </div>
               <input
@@ -1160,11 +1158,11 @@ export function AccountScreens({
                 onChange={(e) =>
                   onSelectEnvironment(user.preferences.environmentId, e.target.checked)
                 }
-                className="h-5 w-5 accent-[#D99216]"
+                className="h-5 w-5 shrink-0 accent-[#D99216]"
               />
             </label>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3">
               {ENVIRONMENTS.map((env) => {
                 const selected =
                   !user.preferences.autoDayNight && user.preferences.environmentId === env.id;
@@ -1177,7 +1175,7 @@ export function AccountScreens({
                       selected ? 'parchment-tile-selected' : 'parchment-tile'
                     }`}
                   >
-                    <div className="relative h-28 w-full overflow-hidden">
+                    <div className="relative h-16 w-full overflow-hidden sm:h-28">
                       <img
                         src={env.imagePath}
                         alt={env.name}
@@ -1189,8 +1187,8 @@ export function AccountScreens({
                         </span>
                       )}
                     </div>
-                    <div className="p-3">
-                      <p className="font-serif text-base font-bold text-[#1D1810]">{env.name}</p>
+                    <div className="p-2 sm:p-3">
+                      <p className="font-serif text-sm font-bold text-[#1D1810] sm:text-base">{env.name}</p>
                       <p className="mt-0.5 text-xs text-[#5C4E38]">{env.subtitle}</p>
                     </div>
                   </button>
@@ -1266,7 +1264,7 @@ export function AccountScreens({
             </div>
 
             <div className="space-y-2.5">
-              <label className="parchment-tile flex min-h-[60px] cursor-pointer items-center justify-between gap-4 rounded-2xl px-4 py-3">
+              <label className="parchment-tile flex min-h-[60px] cursor-pointer items-center justify-between gap-3 rounded-2xl px-3 py-2 sm:px-4 sm:py-3">
                 <div>
                   <p className="text-sm font-bold text-[#1D1810]">Save conversation transcripts</p>
                   <p className="text-xs text-[#5C4E38]">
@@ -1277,11 +1275,11 @@ export function AccountScreens({
                   type="checkbox"
                   checked={user.preferences.saveTranscripts}
                   onChange={(e) => void updatePref({ saveTranscripts: e.target.checked })}
-                  className="h-5 w-5 accent-[#D99216]"
+                  className="h-5 w-5 shrink-0 accent-[#D99216]"
                 />
               </label>
 
-              <label className="parchment-tile flex min-h-[60px] cursor-pointer items-center justify-between gap-4 rounded-2xl px-4 py-3">
+              <label className="parchment-tile flex min-h-[60px] cursor-pointer items-center justify-between gap-3 rounded-2xl px-3 py-2 sm:px-4 sm:py-3">
                 <div>
                   <p className="text-sm font-bold text-[#1D1810]">Save Spiritual Journal</p>
                   <p className="text-xs text-[#5C4E38]">
@@ -1292,7 +1290,7 @@ export function AccountScreens({
                   type="checkbox"
                   checked={user.preferences.saveSpiritualJournal}
                   onChange={(e) => void updatePref({ saveSpiritualJournal: e.target.checked })}
-                  className="h-5 w-5 accent-[#D99216]"
+                  className="h-5 w-5 shrink-0 accent-[#D99216]"
                 />
               </label>
             </div>
@@ -1548,13 +1546,13 @@ export function AccountScreens({
 
               <div className="space-y-2.5">
                 {filteredFaq.map((item) => (
-                  <div
+                  <details
                     key={item.q}
-                    className="rounded-2xl border border-[#D8C69E] bg-[#FFFDF7] p-4"
+                    className="rounded-2xl border border-[#D8C69E] bg-[#FFFDF7] px-3"
                   >
-                    <p className="font-bold text-[#1D1810]">{item.q}</p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#4B4132]">{item.a}</p>
-                  </div>
+                    <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">{item.q}</summary>
+                    <p className="pb-3 text-sm leading-relaxed text-[#4B4132]">{item.a}</p>
+                  </details>
                 ))}
               </div>
             </div>

@@ -1,3 +1,4 @@
+import { useScreenScroll } from '../hooks/useScreenScroll';
 import { useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
@@ -138,6 +139,7 @@ export function AuthFlowScreen({
   onOpenLegal: (doc: LegalDocType) => void;
 }) {
   const [view, setView] = useState<AuthView>('welcome');
+  useScreenScroll(view);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -442,7 +444,7 @@ export function AuthFlowScreen({
     view === 'welcome' ? 'teach' : view === 'signin' ? 'approve' : 'open_hand';
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden">
+    <div className="safe-sides relative min-h-dvh w-full overflow-x-clip">
       <BiblicalEnvironment
         environment={gardenEnv}
         animationsEnabled={true}
@@ -450,7 +452,7 @@ export function AuthFlowScreen({
         fixedBackdrop={true}
       />
 
-      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-screen w-full max-w-[460px] flex-col justify-between px-4 py-4 sm:max-w-[500px] sm:py-6">
+      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-dvh w-full max-w-[460px] flex-col justify-between px-4 py-4 sm:max-w-[500px] sm:py-6">
         <TopBrandBar
           leftSlot={
             view !== 'welcome' ? (
@@ -471,32 +473,32 @@ export function AuthFlowScreen({
         />
 
         {/* Mentor rising seamlessly out of the top edge of the cream parchment sheet */}
-        <div className="mt-auto flex flex-col items-center pt-2">
+        <div className="mt-auto flex flex-col items-center">
           <div className="relative z-10 -mb-6 flex justify-center sm:-mb-7">
             <MentorAvatar
               action={mentorAction}
               reducedMotion={false}
               size="stage"
-              className="w-52 sm:w-60"
+              className={view === 'welcome' ? 'welcome-mentor' : 'auth-mentor'}
             />
           </div>
 
           <ParchmentSheet className="z-20 w-full">
             {view === 'welcome' && (
-              <div className="space-y-5 text-center">
-                <div className="px-4">
+              <div className="space-y-3 text-center">
+                <div className="px-1">
                   <h1 className="font-serif text-[32px] font-bold leading-[1.12] tracking-tight text-[#1D1810] sm:text-4xl">
                     Find peace.
                     <br />
                     Grow in faith.
                   </h1>
                   <GoldFlourish className="mt-2.5 w-36" />
-                  <p className="mt-3 text-[15px] leading-relaxed text-[#3A3224]">
+                  <p className="mt-2 text-[15px] leading-snug text-[#3A3224]">
                     Explore Scripture, prayer, and guided reflection with your personal AI Bible companion.
                   </p>
                 </div>
 
-                <div className="space-y-3 pt-1">
+                <div className="space-y-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -600,8 +602,8 @@ export function AuthFlowScreen({
             )}
 
             {view === 'signin' && (
-              <form onSubmit={handleSignIn} className="space-y-4">
-                <div className="px-4 text-center">
+              <form onSubmit={handleSignIn} className="space-y-2.5 sm:space-y-4">
+                <div className="px-2 text-center sm:px-4">
                   <h1 className="font-serif text-3xl font-bold text-[#1D1810]">Welcome back</h1>
                   <GoldFlourish className="mt-1.5 w-32" />
                   <p className="mt-2 text-sm text-[#3E3628]">
@@ -735,15 +737,12 @@ export function AuthFlowScreen({
             )}
 
             {view === 'signup' && (
-              <form onSubmit={handleSignUp} className="space-y-3.5">
-                <div className="px-4 text-center">
+              <form onSubmit={handleSignUp} className="space-y-2 sm:space-y-3.5">
+                <div className="px-2 text-center sm:px-4">
                   <h1 className="font-serif text-[28px] font-bold leading-tight text-[#1D1810] sm:text-3xl">
                     Create your account
                   </h1>
                   <GoldFlourish className="mt-1.5 w-36" />
-                  <p className="mt-1.5 text-sm text-[#3E3628]">
-                    Start your Bible voice journey today.
-                  </p>
                 </div>
 
                 {(error || externalError) && (
@@ -844,7 +843,7 @@ export function AuthFlowScreen({
                       type="checkbox"
                       checked={acceptedTerms}
                       onChange={(e) => setAcceptedTerms(e.target.checked)}
-                      className="h-4 w-4 rounded border-[#6B6349] accent-[#D99216]"
+                      className="h-5 w-5 shrink-0 rounded border-[#6B6349] accent-[#D99216]"
                     />
                     <span>
                       I agree to the{' '}
@@ -894,7 +893,7 @@ export function AuthFlowScreen({
 
             {view === 'forgot' && (
               <div className="space-y-4">
-                <div className="px-4 text-center">
+                <div className="px-2 text-center sm:px-4">
                   <h1 className="font-serif text-2xl font-bold text-[#1D1810]">Reset password</h1>
                   <GoldFlourish className="mt-1.5 w-28" />
                 </div>
@@ -990,7 +989,7 @@ export function AuthFlowScreen({
             {view === 'verify' && (
               usingSupabase ? (
                 <div className="space-y-4">
-                  <div className="px-4 text-center">
+                  <div className="px-2 text-center sm:px-4">
                     <h1 className="font-serif text-2xl font-bold text-[#1D1810]">Check your email</h1>
                     <GoldFlourish className="mt-1.5 w-28" />
                   </div>
@@ -1028,7 +1027,7 @@ export function AuthFlowScreen({
                 </div>
               ) : (
                 <form onSubmit={handleVerifySubmit} className="space-y-4">
-                  <div className="px-4 text-center">
+                  <div className="px-2 text-center sm:px-4">
                     <h1 className="font-serif text-2xl font-bold text-[#1D1810]">Verify email</h1>
                     <GoldFlourish className="mt-1.5 w-28" />
                   </div>
@@ -1069,7 +1068,7 @@ export function AuthFlowScreen({
           </ParchmentSheet>
 
           {/* Crisp white Terms | Privacy footer over olive grounding scrim */}
-          <div className="mt-4 flex items-center justify-center gap-3 text-xs font-medium text-[#F6EFDF]/95">
+          <div hidden={view === 'signup'} className="mt-2 flex items-center justify-center gap-3 rounded-full bg-[#171C17]/80 px-3 text-xs font-medium text-white">
             <button
               type="button"
               onClick={() => onOpenLegal('terms')}
@@ -1102,6 +1101,7 @@ export function OnboardingScreens({
   onCompleted: (updatedUser: PublicUser) => void;
 }) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  useScreenScroll(step);
   const [goal, setGoal] = useState(user.onboarding.goal || 'Understand the Bible better');
   const [friction, setFriction] = useState(user.onboarding.friction || 'Stress and uncertainty');
   const [guidanceStyle, setGuidanceStyle] = useState<GuidanceStyle>(
@@ -1152,7 +1152,7 @@ export function OnboardingScreens({
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden">
+    <div className="safe-sides relative min-h-dvh w-full overflow-x-clip">
       <BiblicalEnvironment
         environment={gardenEnv}
         animationsEnabled={!user.preferences.reducedMotion}
@@ -1160,7 +1160,7 @@ export function OnboardingScreens({
         fixedBackdrop={true}
       />
 
-      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-screen w-full max-w-[480px] flex-col justify-between px-4 py-4 sm:max-w-[520px] sm:py-6">
+      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-dvh w-full max-w-[480px] flex-col justify-between px-4 py-4 sm:max-w-[520px] sm:py-6">
         <div className="space-y-2">
           <TopBrandBar
             leftSlot={
@@ -1178,7 +1178,7 @@ export function OnboardingScreens({
           />
 
           {/* Step progress pill + 4 sunlit dots */}
-          <div className="flex flex-col items-center gap-1.5">
+          <div className="flex items-center justify-center gap-2">
             <span className="inline-flex items-center rounded-full bg-[#FCF4E1]/95 px-4 py-1 text-xs font-bold text-[#1D1810] shadow-sm">
               Step {step} of 4
             </span>
@@ -1201,15 +1201,15 @@ export function OnboardingScreens({
 
         {/* Mentor + Storybook speech bubble anchored right into top of parchment sheet */}
         <div className="mt-auto flex flex-col items-center pt-1">
-          <div className="relative z-10 -mb-6 flex w-full items-center justify-center sm:-mb-7">
+          <div className="relative z-10 -mb-6 flex w-full items-center justify-center gap-1 sm:-mb-7" hidden={step === 3}>
             <MentorAvatar
               action={mentorAction}
               reducedMotion={user.preferences.reducedMotion}
               size="stage"
-              className={`w-48 sm:w-56 ${speechBubble ? '-translate-x-10 sm:-translate-x-12' : ''}`}
+              className="step-mentor"
             />
             {speechBubble && (
-              <div className="absolute right-1 top-3 max-w-[185px] sm:right-4 sm:max-w-[205px]">
+              <div className="mb-6 min-w-0 max-w-[48%] sm:max-w-[205px]">
                 <StorybookSpeechBubble text={speechBubble} tailDirection="left" />
               </div>
             )}
@@ -1228,7 +1228,7 @@ export function OnboardingScreens({
             {/* STEP 1: Spiritual Goal */}
             {step === 1 && (
               <div className="space-y-4">
-                <div className="px-4 text-center">
+                <div className="px-2 text-center sm:px-4">
                   <h1 className="font-serif text-[28px] font-bold leading-[1.14] text-[#1D1810] sm:text-3xl">
                     What brings you here today?
                   </h1>
@@ -1236,7 +1236,7 @@ export function OnboardingScreens({
                   <p className="mt-2 text-sm text-[#3E3628]">Choose your main spiritual goal.</p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                   {GOAL_OPTIONS.map((opt) => {
                     const selected = goal === opt.value;
                     return (
@@ -1245,12 +1245,12 @@ export function OnboardingScreens({
                         type="button"
                         onClick={() => setGoal(opt.value)}
                         aria-pressed={selected}
-                        className={`relative flex min-h-[76px] items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-all ${
+                        className={`relative flex min-h-[66px] items-center gap-1.5 rounded-2xl px-2 py-2 max-[360px]:flex-col sm:gap-2.5 sm:px-3 text-left transition-all ${
                           selected ? 'parchment-tile-selected' : 'parchment-tile'
                         }`}
                       >
-                        <StorybookIcon name={opt.icon} className="h-9 w-9 shrink-0" />
-                        <span className="text-[12.5px] font-bold leading-snug text-[#1D1810]">
+                        <StorybookIcon name={opt.icon} className="h-7 w-7 shrink-0 sm:h-9 sm:w-9" />
+                        <span className="text-[13px] font-bold leading-snug text-[#1D1810]">
                           {opt.label}
                         </span>
                         {selected && (
@@ -1278,7 +1278,7 @@ export function OnboardingScreens({
             {/* STEP 2: What is on your heart? */}
             {step === 2 && (
               <div className="space-y-4">
-                <div className="px-4 text-center">
+                <div className="px-2 text-center sm:px-4">
                   <h1 className="font-serif text-[28px] font-bold leading-[1.14] text-[#1D1810] sm:text-3xl">
                     What is on your heart?
                   </h1>
@@ -1288,7 +1288,7 @@ export function OnboardingScreens({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                   {FRICTION_OPTIONS.map((opt) => {
                     const selected = friction === opt.value;
                     return (
@@ -1297,11 +1297,11 @@ export function OnboardingScreens({
                         type="button"
                         onClick={() => setFriction(opt.value)}
                         aria-pressed={selected}
-                        className={`relative flex min-h-[76px] items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-all ${
+                        className={`relative flex min-h-[66px] items-center gap-1.5 rounded-2xl px-2 py-2 max-[360px]:flex-col sm:gap-2.5 sm:px-3 text-left transition-all ${
                           selected ? 'parchment-tile-selected' : 'parchment-tile'
                         }`}
                       >
-                        <StorybookIcon name={opt.icon} className="h-9 w-9 shrink-0" />
+                        <StorybookIcon name={opt.icon} className="h-7 w-7 shrink-0 sm:h-9 sm:w-9" />
                         <span className="text-[12px] font-bold leading-snug text-[#1D1810]">
                           {opt.value}
                         </span>
@@ -1330,7 +1330,7 @@ export function OnboardingScreens({
             {/* STEP 3: Guidance Style */}
             {step === 3 && (
               <div className="space-y-4">
-                <div className="px-4 text-center">
+                <div className="px-2 text-center sm:px-4">
                   <h1 className="font-serif text-[28px] font-bold leading-[1.14] text-[#1D1810] sm:text-3xl">
                     Choose your guidance style
                   </h1>
@@ -1340,7 +1340,7 @@ export function OnboardingScreens({
                   </p>
                 </div>
 
-                <div className="space-y-2.5" role="radiogroup" aria-label="Guidance style">
+                <div className="space-y-2" role="radiogroup" aria-label="Guidance style">
                   {STYLE_OPTIONS.map((opt) => {
                     const selected = guidanceStyle === opt.id;
                     return (
@@ -1350,7 +1350,7 @@ export function OnboardingScreens({
                         role="radio"
                         aria-checked={selected}
                         onClick={() => setGuidanceStyle(opt.id)}
-                        className={`flex min-h-[72px] w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-all ${
+                        className={`flex min-h-16 w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left transition-all ${
                           selected ? 'parchment-tile-selected' : 'parchment-tile'
                         }`}
                       >
@@ -1406,7 +1406,7 @@ export function OnboardingScreens({
             {/* STEP 4: Your Journey Begins */}
             {step === 4 && (
               <div className="space-y-5">
-                <div className="px-4 text-center">
+                <div className="px-2 text-center sm:px-4">
                   <h1 className="font-serif text-[30px] font-bold leading-tight text-[#1D1810]">
                     Your journey begins
                   </h1>

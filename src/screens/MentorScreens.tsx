@@ -1,3 +1,4 @@
+import { useScreenScroll } from '../hooks/useScreenScroll';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
@@ -122,6 +123,7 @@ export function MentorScreens({
   onActiveOverlayChange: (immersive: boolean) => void;
 }) {
   const [phase, setPhase] = useState<TalkPhase>('home');
+  useScreenScroll(phase);
   const [envMenuOpen, setEnvMenuOpen] = useState(false);
   const [tapIndex, setTapIndex] = useState(-1);
   const [tapBubbleVisible, setTapBubbleVisible] = useState(false);
@@ -194,6 +196,7 @@ export function MentorScreens({
   useEffect(() => {
     phaseRef.current = phase;
     onActiveOverlayChange(phase === 'consent' || phase === 'active');
+    return () => onActiveOverlayChange(false);
   }, [phase, onActiveOverlayChange]);
 
   // Initialize audio player once
@@ -759,23 +762,23 @@ export function MentorScreens({
   if (phase === 'home') {
     const activeBlessing = tapIndex >= 0 ? HOME_MENTOR_BLESSINGS[tapIndex] : null;
     return (
-      <div className="mx-auto flex w-full max-w-[460px] flex-col pb-4 lg:max-w-[520px] lg:pt-2">
+      <div className="relative mx-auto flex w-full max-w-[460px] flex-col max-lg:h-full lg:pb-4 lg:max-w-[520px] lg:pt-2">
         {/* Compact environment switcher floating discreetly at top-right of landscape */}
-        <div className="relative z-30 flex items-center justify-end px-1">
+        <div className="z-30 flex items-center justify-end px-1 max-lg:absolute max-lg:right-0 lg:relative">
           <div className="relative" ref={envMenuRef}>
             <button
               type="button"
               onClick={() => setEnvMenuOpen((v) => !v)}
               aria-expanded={envMenuOpen}
               aria-label="Choose biblical environment"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#F8E2A8]/55 bg-[#2A331C]/75 px-3.5 text-xs font-semibold text-[#FFFDF7] shadow-md backdrop-blur-md transition-colors hover:bg-[#2A331C]/92"
+              className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#F8E2A8]/55 bg-[#2A331C]/75 px-3.5 text-xs font-semibold text-[#FFFDF7] shadow-md backdrop-blur-md transition-colors hover:bg-[#2A331C]/92"
             >
               <Sun className="h-3.5 w-3.5 text-[#F6C84C]" />
               <span>{environment.name}</span>
             </button>
 
             {envMenuOpen && (
-              <div className="parchment-sheet animate-sheet-enter absolute right-0 top-11 z-40 w-68 rounded-2xl p-2 shadow-2xl">
+              <div className="parchment-sheet animate-sheet-enter absolute right-0 top-12 z-40 max-h-[min(60dvh,420px)] w-68 max-w-[85vw] overflow-y-auto overscroll-contain rounded-2xl p-2 shadow-2xl">
                 <button
                   type="button"
                   onClick={() => {
@@ -828,16 +831,17 @@ export function MentorScreens({
         </div>
 
         {/* Mentor rising directly out of the sunlit landscape behind the parchment card */}
-        <div className="relative z-10 mt-1 -mb-7 flex items-center justify-center sm:-mb-8">
+        <div className="home-stage relative z-10 -mb-7 flex items-end justify-center lg:mt-1 lg:-mb-8">
           <MentorAvatar
             action={tapBubbleVisible && activeBlessing ? activeBlessing.action : 'teach'}
             interactive={true}
             onTapReaction={handleMentorTap}
             reducedMotion={user.preferences.reducedMotion}
             size="stage"
+            className={tapBubbleVisible ? 'home-mentor greeting-mentor' : 'home-mentor'}
           />
           {tapBubbleVisible && activeBlessing && (
-            <div className="pointer-events-none absolute right-0 top-6 z-30 max-w-[195px] sm:right-1 sm:top-8 sm:max-w-[215px]">
+            <div className="pointer-events-none absolute right-0 top-12 z-30 max-w-[48%] sm:right-1 sm:max-w-[215px]">
               <StorybookSpeechBubble text={activeBlessing.text} tailDirection="left" />
             </div>
           )}
@@ -852,8 +856,8 @@ export function MentorScreens({
             </div>
           </div>
 
-          <ParchmentSheet className="pt-8 sm:pt-9">
-            <div className="px-3 text-center">
+          <ParchmentSheet className="pt-6 sm:pt-9">
+            <div className="text-center">
               <h1 className="font-serif text-[26px] font-bold leading-tight text-[#1D1810] sm:text-[32px]">
                 {greeting.headline}
               </h1>
@@ -863,7 +867,7 @@ export function MentorScreens({
               </p>
             </div>
 
-            <div className="mt-5 space-y-3">
+            <div className="mt-3 space-y-2 sm:mt-5 sm:space-y-3">
               <button
                 type="button"
                 onClick={() => {
@@ -875,7 +879,7 @@ export function MentorScreens({
                   }
                   setPhase('consent');
                 }}
-                className="btn-gold-gloss flex h-[54px] w-full items-center justify-center gap-2.5 rounded-full px-6 text-base font-bold"
+                className="btn-gold-gloss flex min-h-12 w-full sm:min-h-[54px] items-center justify-center gap-2.5 rounded-full px-6 text-base font-bold"
               >
                 <MessageCircle className="h-5 w-5" />
                 <span>Start a conversation</span>
@@ -884,7 +888,7 @@ export function MentorScreens({
               <button
                 type="button"
                 onClick={onOpenStudy}
-                className="btn-cream-outline flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full px-6 text-base font-bold"
+                className="btn-cream-outline flex min-h-12 w-full sm:min-h-[52px] items-center justify-center gap-2.5 rounded-full px-6 text-base font-bold"
               >
                 <BookOpen className="h-5 w-5 text-[#3D4B26]" />
                 <span>Explore Scripture</span>
@@ -893,7 +897,7 @@ export function MentorScreens({
               <button
                 type="button"
                 onClick={onOpenGuidanceSettings}
-                className="parchment-tile mt-1 flex min-h-[68px] w-full items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-left"
+                className="parchment-tile flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 py-1 text-left"
               >
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#FCE6AE]">
                   <StorybookIcon name="graduation" className="h-8 w-8" />
@@ -917,10 +921,11 @@ export function MentorScreens({
   // ==================== MICROPHONE CONSENT ====================
   if (phase === 'consent') {
     return (
-      <div className="mx-auto flex min-h-[75vh] max-w-[500px] flex-col justify-center py-4">
-        <div className="relative z-10 -mb-6 flex justify-center">
+      <div className="pt-safe pb-safe mx-auto flex min-h-full max-w-[500px] flex-col justify-center">
+        <div className="relative -mb-6 flex justify-center">
           <MentorAvatar
             action="lean_in"
+            className="consent-mentor"
             reducedMotion={user.preferences.reducedMotion}
             size="medium"
           />
@@ -929,28 +934,28 @@ export function MentorScreens({
         <ParchmentSheet>
           <div className="text-center">
             <h1 className="font-serif text-2xl font-bold text-[#1D1810] sm:text-[28px]">
-              Before we begin your voice session
+              Before your voice session
             </h1>
             <GoldFlourish className="mt-1.5 w-36" />
             <p className="mt-2 text-sm leading-relaxed text-[#3E3628]">
-              Bible Nova Voice uses your microphone only while you are in an active voice conversation.
+              You can talk to your mentor or use the keyboard.
             </p>
           </div>
 
-          <dl className="mt-5 space-y-3 rounded-2xl border border-[#D8C69E] bg-[#FFFDF7] p-4 text-sm">
+          <dl className="mt-3 space-y-2 rounded-2xl border border-[#D8C69E] bg-[#FFFDF7] p-3 text-sm">
             <div>
               <dt className="font-bold text-[#1D1810]">Why microphone access is needed</dt>
               <dd className="mt-0.5 text-[#4A4030]">
                 To listen to your questions, reflections, or prayers and reply naturally in real time.
               </dd>
             </div>
-            <div className="border-t border-[#EAE0C8] pt-3">
+            <div className="border-t border-[#EAE0C8] pt-2">
               <dt className="font-bold text-[#1D1810]">When recording starts and stops</dt>
               <dd className="mt-0.5 text-[#4A4030]">
-                Listening begins only after you continue and stops immediately when you mute, switch to keyboard, background the app, or end the session.
+                Listening starts only after you continue. It stops when you mute, switch to typing, leave the app or end the session.
               </dd>
             </div>
-            <div className="border-t border-[#EAE0C8] pt-3">
+            <div className="border-t border-[#EAE0C8] pt-2">
               <dt className="font-bold text-[#1D1810]">How your voice is processed</dt>
               <dd className="mt-0.5 text-[#4A4030]">
                 Audio is streamed securely to generate your mentor&apos;s response and is not stored as raw audio recordings by default.
@@ -958,11 +963,11 @@ export function MentorScreens({
             </div>
           </dl>
 
-          <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <button
               type="button"
               onClick={() => void startActiveSession('voice')}
-              className="btn-gold-gloss flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold"
+              className="btn-gold-gloss flex min-h-12 sm:flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold"
             >
               <Mic className="h-4 w-4" />
               <span>Continue to microphone</span>
@@ -970,7 +975,7 @@ export function MentorScreens({
             <button
               type="button"
               onClick={() => void startActiveSession('keyboard')}
-              className="btn-cream-outline flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold"
+              className="btn-cream-outline flex min-h-12 sm:flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold"
             >
               <Keyboard className="h-4 w-4 text-[#3D4B26]" />
               <span>Use keyboard</span>
@@ -980,7 +985,7 @@ export function MentorScreens({
           <button
             type="button"
             onClick={() => setPhase('home')}
-            className="mt-3 h-10 w-full text-sm font-semibold text-[#5C4E38] hover:text-[#1D1810]"
+            className="mt-1 h-11 w-full text-sm font-semibold text-[#5C4E38] hover:text-[#1D1810]"
           >
             Cancel
           </button>
@@ -993,7 +998,7 @@ export function MentorScreens({
   if (phase === 'active') {
     const isFinal30s = secondsLeft <= 30;
     return (
-      <div className="fixed inset-0 z-40 flex flex-col overflow-hidden text-[#1D1810]">
+      <div className="safe-sides live-session fixed inset-0 z-40 flex flex-col overflow-hidden text-[#1D1810]">
         <BiblicalEnvironment
           environment={environment}
           animationsEnabled={user.preferences.environmentalAnimations}
@@ -1002,11 +1007,11 @@ export function MentorScreens({
         />
 
         {/* Olive-glass Session Header */}
-        <header className="pt-safe nav-olive-glass relative z-20 flex items-center justify-between gap-3 border-b px-4 py-3 text-[#FFFDF7] sm:px-6">
-          <div className="flex items-center gap-3">
+        <header className="pt-safe nav-olive-glass relative z-20 flex shrink-0 items-center justify-between gap-1 border-b px-2 pb-1 text-[#FFFDF7] sm:px-6">
+          <div className="flex min-w-0 flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-3">
             <span
               data-testid="session-timer"
-              className={`rounded-full border px-3 py-1 font-mono text-xs font-bold tabular-nums sm:text-sm ${
+              className={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold tabular-nums sm:text-sm ${
                 isFinal30s
                   ? 'border-amber-300 bg-amber-500/25 text-amber-100'
                   : 'border-[#F3C857]/55 bg-[#FFF6DC]/15 text-[#FFF8E4]'
@@ -1039,7 +1044,7 @@ export function MentorScreens({
               type="button"
               onClick={() => setCaptionsEnabled((v) => !v)}
               aria-pressed={captionsEnabled}
-              className={`inline-flex h-10 items-center rounded-full px-3.5 text-xs font-bold transition-colors whitespace-nowrap ${
+              className={`inline-flex h-11 items-center rounded-full px-2.5 text-xs font-bold transition-colors whitespace-nowrap ${
                 captionsEnabled
                   ? 'nav-gold-active text-[#1D1810]'
                   : 'border border-[#F6EFDF]/25 text-[#F6EFDF] hover:bg-white/10'
@@ -1051,7 +1056,7 @@ export function MentorScreens({
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open transcript"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#F6EFDF]/90 hover:bg-white/15"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#F6EFDF]/90 hover:bg-white/15"
             >
               <FileText className="h-5 w-5" />
             </button>
@@ -1062,7 +1067,7 @@ export function MentorScreens({
                 setReportSubmitted(false);
               }}
               aria-label="Report AI response"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#F6EFDF]/90 hover:bg-white/15"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#F6EFDF]/90 hover:bg-white/15"
             >
               <Flag className="h-5 w-5" />
             </button>
@@ -1071,8 +1076,8 @@ export function MentorScreens({
 
         {/* Center Stage — Intact live caption card first + expandable Scripture + viewport-aware mentor stage */}
         <main className="relative z-20 flex min-h-0 flex-1 flex-col items-center overflow-hidden px-4 pt-2 pb-0 sm:px-6">
-          <div className="flex h-full min-h-0 w-full max-w-2xl flex-col items-center gap-2">
-            <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-start gap-2 overflow-y-auto px-1 pt-0.5 pb-1">
+          <div className="session-stage flex h-full min-h-0 w-full max-w-2xl flex-col items-center gap-1">
+            <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col items-center justify-start gap-2 overflow-y-auto px-1 pt-0.5 pb-1">
               {sessionError && (
                 <div
                   role="alert"
@@ -1097,7 +1102,7 @@ export function MentorScreens({
                 <div className="parchment-sheet flex w-full max-w-xl shrink-0 flex-col rounded-[22px] px-5 py-3 text-center">
                   <div
                     ref={captionScrollRef}
-                    className="max-h-[min(132px,20vh)] overflow-y-auto overscroll-contain px-1"
+                    className="max-h-[min(132px,20dvh)] overflow-y-auto overscroll-contain px-1"
                   >
                     <p className="font-serif text-[15px] font-medium leading-relaxed text-[#1D1810] sm:text-base">
                       {liveCaption}
@@ -1148,9 +1153,9 @@ export function MentorScreens({
                 </p>
               )}
               {messages.length === 0 && !sendingTurn && !liveCaption && (
-                <div className="animate-sheet-enter flex w-full max-w-xl shrink-0 flex-col items-center gap-2.5 pt-2">
-                  <div className="rounded-full border border-[#F5D687]/45 bg-[#2A331C]/75 px-4 py-1.5 text-center text-xs font-semibold text-[#FFFDF7] backdrop-blur-md">
-                    Tap a prompt below, speak aloud, or write what is on your heart
+                <div className="animate-sheet-enter flex w-full max-w-xl shrink-0 flex-col items-center gap-2 pt-1">
+                  <div className="starter-hint rounded-full border border-[#F5D687]/45 bg-[#2A331C]/75 px-4 py-1.5 text-center text-xs font-semibold text-[#FFFDF7] backdrop-blur-md">
+                    {inputMode === 'keyboard' ? 'Choose a prompt or write a message' : 'Choose a prompt or speak aloud'}
                   </div>
                   <div className="flex flex-wrap justify-center gap-2">
                     {QUICK_TALK_STARTERS.map((starter) => (
@@ -1169,23 +1174,23 @@ export function MentorScreens({
               )}
             </div>
 
-            <div className="flex shrink-0 items-end justify-center">
+            <div className="session-portrait flex shrink-0 items-end justify-center">
               <MentorAvatar
                 action={mentorAction}
                 getAudioRms={getMentorRms}
                 isSpeakingAudio={isSpeakingAudio}
                 reducedMotion={user.preferences.reducedMotion}
                 size="stage"
-                className="!w-[clamp(128px,26vh,264px)]"
+                className="session-mentor"
               />
             </div>
           </div>
         </main>
 
         {/* Bottom Olive-Glass Controls Bar */}
-        <footer className="pb-safe nav-olive-glass relative z-20 border-t px-4 pt-2.5 text-[#FFFDF7] sm:px-6">
-          <div className="mx-auto max-w-2xl space-y-2.5">
-            <div className="mx-auto w-full max-w-md">
+        <footer className="pb-safe nav-olive-glass relative z-20 shrink-0 border-t px-2 pt-1 text-[#FFFDF7] sm:px-6">
+          <div className="mx-auto max-w-2xl space-y-1.5">
+            <div className="session-waveform mx-auto w-full max-w-md">
               <AudioWaveform
                 active={isSpeakingAudio || micCapturing}
                 getEnergy={getWaveformEnergy}
@@ -1200,7 +1205,7 @@ export function MentorScreens({
                   type="text"
                   value={textDraft}
                   onChange={(e) => setTextDraft(e.target.value)}
-                  placeholder="Share what is on your heart or ask about Scripture..."
+                  placeholder="Write a message…"
                   aria-label="Message your Bible mentor"
                   className="parchment-input h-12 flex-1 rounded-full px-4 text-sm font-medium"
                 />
@@ -1247,25 +1252,27 @@ export function MentorScreens({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+            <div className="session-actions flex flex-wrap items-center justify-center gap-1.5 sm:gap-3">
               {/* Mic mute */}
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !micMuted;
-                  setMicMuted(next);
-                  liveClientRef.current?.setMicMuted(next);
-                }}
-                aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'}
-                className={`inline-flex h-11 min-w-[48px] items-center justify-center gap-2 rounded-full border px-4 text-xs font-bold transition-colors ${
-                  micMuted
-                    ? 'border-amber-300/70 bg-amber-900/50 text-amber-100'
-                    : 'border-[#F6EFDF]/28 bg-white/10 text-[#FFFDF7] hover:bg-white/20'
-                }`}
-              >
-                {micMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#F8CD56]" />}
-                <span className="hidden sm:inline">{micMuted ? 'Mic off' : 'Mic on'}</span>
-              </button>
+              {inputMode === 'voice' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !micMuted;
+                    setMicMuted(next);
+                    liveClientRef.current?.setMicMuted(next);
+                  }}
+                  aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'}
+                  className={`inline-flex h-11 min-w-[48px] items-center justify-center gap-2 rounded-full border px-4 text-xs font-bold transition-colors ${
+                    micMuted
+                      ? 'border-amber-300/70 bg-amber-900/50 text-amber-100'
+                      : 'border-[#F6EFDF]/28 bg-white/10 text-[#FFFDF7] hover:bg-white/20'
+                  }`}
+                >
+                  {micMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#F8CD56]" />}
+                  <span className="hidden sm:inline">{micMuted ? 'Mic off' : 'Mic on'}</span>
+                </button>
+              )}
 
               {/* Speaker mute */}
               <button
@@ -1300,7 +1307,7 @@ export function MentorScreens({
                 {inputMode === 'voice' ? (
                   <>
                     <Keyboard className="h-4 w-4 text-[#F8CD56]" />
-                    <span>Keyboard</span>
+                    <span className="max-sm:sr-only">Keyboard</span>
                   </>
                 ) : (
                   <>
@@ -1319,7 +1326,7 @@ export function MentorScreens({
                   className="btn-gold-gloss inline-flex h-11 items-center justify-center gap-2 rounded-full px-4 text-xs font-bold"
                 >
                   <Square className="h-3.5 w-3.5 fill-current" />
-                  <span>Stop reply</span>
+                  <span className="max-sm:sr-only">Stop reply</span>
                 </button>
               )}
 
@@ -1330,7 +1337,7 @@ export function MentorScreens({
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#A83C34] px-4 text-xs font-bold text-white shadow-md transition-colors hover:bg-[#BF483F]"
               >
                 <PhoneOff className="h-4 w-4" />
-                <span>End session</span>
+                <span>End<span className="max-sm:sr-only"> session</span></span>
               </button>
             </div>
           </div>
@@ -1339,7 +1346,7 @@ export function MentorScreens({
         {/* Transcript Drawer */}
         {drawerOpen && (
           <div
-            className="fixed inset-0 z-50 flex justify-end bg-[#181E12]/65 backdrop-blur-sm"
+            className="safe-sides fixed inset-0 z-50 flex justify-end bg-[#181E12]/65 backdrop-blur-sm"
             role="dialog"
             aria-modal="true"
             aria-label="Conversation transcript"
@@ -1386,12 +1393,12 @@ export function MentorScreens({
         {/* Report Response Modal */}
         {reportOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#181E12]/65 p-4 backdrop-blur-sm"
+            className="pt-safe pb-safe safe-sides fixed inset-0 z-50 flex items-center justify-center bg-[#181E12]/65 backdrop-blur-sm"
             role="dialog"
             aria-modal="true"
             aria-label="Report AI response"
           >
-            <ParchmentSheet showSprigs={false} className="w-full max-w-md">
+            <ParchmentSheet showSprigs={false} className="mx-3 max-h-full w-full max-w-md overflow-y-auto overscroll-contain">
               <div className="flex items-center justify-between">
                 <h2 className="font-serif text-xl font-bold text-[#1D1810]">Report a response</h2>
                 <button
@@ -1457,7 +1464,7 @@ export function MentorScreens({
   // ==================== SESSION REFLECTION ====================
   return (
     <div className="mx-auto max-w-[600px] pb-8">
-      <div className="relative z-10 -mb-6 flex justify-center">
+      <div className="relative -mb-6 flex justify-center">
         <MentorAvatar
           action="pray"
           reducedMotion={user.preferences.reducedMotion}
@@ -1545,7 +1552,7 @@ export function MentorScreens({
                   type="button"
                   disabled={savedToJournal || savingJournal}
                   onClick={handleSaveToJournal}
-                  className="btn-gold-gloss flex h-[50px] flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold disabled:opacity-65"
+                  className="btn-gold-gloss flex min-h-12 sm:flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold disabled:opacity-65"
                 >
                   {savedToJournal ? (
                     <>
@@ -1560,7 +1567,7 @@ export function MentorScreens({
                 <button
                   type="button"
                   onClick={() => setPhase('consent')}
-                  className="btn-cream-outline flex h-[50px] flex-1 items-center justify-center rounded-full px-5 text-sm font-bold"
+                  className="btn-cream-outline flex min-h-12 sm:flex-1 items-center justify-center rounded-full px-5 text-sm font-bold"
                 >
                   Start another conversation
                 </button>

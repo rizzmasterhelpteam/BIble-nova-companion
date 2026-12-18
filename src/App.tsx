@@ -52,7 +52,7 @@ class SanctuaryErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#2A331C] px-6 text-[#1D1810]">
+        <div className="flex min-h-dvh items-center justify-center bg-[#2A331C] px-6 text-[#1D1810]">
           <div className="parchment-sheet max-w-sm rounded-[28px] p-6 text-center shadow-2xl">
             <h1 className="font-serif text-2xl font-bold">Peace be with you</h1>
             <p className="mt-2 text-sm text-[#4B4132]">
@@ -412,6 +412,7 @@ function AppContent() {
 
   // Android hardware back button & browser history support
   const navigateTab = useCallback((nextTab: MainTab) => {
+    document.querySelector('.app-content')?.scrollTo(0, 0);
     setActiveTab(nextTab);
     setAccountInitialSection('menu');
     setPaywallOpen(false);
@@ -542,7 +543,7 @@ function AppContent() {
   // ==================== BOOT LOADING SKELETON ====================
   if (booting) {
     return (
-      <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-6 text-[#FFFDF7]">
+      <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6 text-[#FFFDF7]">
         <BiblicalEnvironment
           environment={resolvedEnvironment}
           animationsEnabled={false}
@@ -679,7 +680,7 @@ function AppContent() {
 
   // ==================== MAIN AUTHENTICATED APP SHELL ====================
   return (
-    <div className={`relative min-h-screen w-full overflow-x-hidden text-[#1D1810] ${reducedMotionClass}`}>
+    <div className={`relative min-h-dvh w-full overflow-x-clip text-[#1D1810] ${reducedMotionClass}`}>
       {/* Persistent Full-Bleed Sunlit Biblical Landscape */}
       <BiblicalEnvironment
         environment={resolvedEnvironment}
@@ -688,7 +689,7 @@ function AppContent() {
         fixedBackdrop={true}
       />
 
-      <div className="relative z-10 flex min-h-screen flex-col lg:flex-row">
+      <div className="app-shell relative z-10 flex h-dvh flex-col lg:h-auto lg:min-h-screen lg:flex-row">
         {/* Desktop Translucent Olive-Forest Glass Left Sidebar (lg+) */}
         <aside className="nav-olive-glass hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:p-5">
           <div>
@@ -754,7 +755,7 @@ function AppContent() {
 
         {/* Mobile Transparent Top Olive-Canopy Brand Bar (< lg; matches mockups 1:1) */}
         {!immersiveOverlay && (
-          <header className="pt-safe relative z-30 px-3 pt-2 pb-1 lg:hidden">
+          <header className="pt-safe relative z-30 shrink-0 px-2 pb-1 lg:hidden">
             <TopBrandBar
               rightSlot={
                 <button
@@ -764,7 +765,7 @@ function AppContent() {
                     setAccountInitialSection('menu');
                   }}
                   aria-label="Open You & account settings"
-                  className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#FFF8E2] bg-[#FAF0D8] text-[#1D1810] shadow-md transition-transform active:scale-95"
+                  className="relative inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#FFF8E2] bg-[#FAF0D8] text-[#1D1810] shadow-md transition-transform active:scale-95"
                 >
                   <UserIcon className="h-5 w-5" />
                   {user.entitlement.active && (
@@ -780,7 +781,9 @@ function AppContent() {
         )}
 
         {/* Main Content Area */}
-        <main className="flex-1 px-3.5 pt-1 pb-28 sm:px-6 lg:px-8 lg:py-6">
+        <main
+          className={`app-content min-h-0 min-w-0 flex-1 px-3 max-lg:overflow-y-auto max-lg:overscroll-contain sm:px-6 lg:px-8 ${immersiveOverlay ? '' : 'py-2 lg:py-6'}`}
+        >
           {activeTab === 'talk' && (
             <MentorScreens
               user={user}
@@ -832,13 +835,13 @@ function AppContent() {
           )}
         </main>
 
-        {/* Mobile 4-Tab Fixed Olive-Forest Frosted Glass Bottom Navigation (< lg; matches mockups 1:1) */}
+        {/* Keep the tab bar in flow so it reserves its actual height, including the system inset. */}
         {!immersiveOverlay && (
           <nav
             aria-label="Mobile navigation"
-            className="pb-safe nav-olive-glass fixed inset-x-0 bottom-0 z-30 rounded-t-[26px] border-t lg:hidden"
+            className="nav-olive-glass relative z-30 shrink-0 rounded-t-[22px] pb-[var(--safe-bottom)] border-t lg:hidden"
           >
-            <div className="mx-auto grid max-w-md grid-cols-4 items-center px-3 py-2">
+            <div className="mx-auto grid max-w-md grid-cols-4 items-center px-2 py-1">
               {navItems.map((item, idx) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
@@ -854,7 +857,7 @@ function AppContent() {
                       type="button"
                       onClick={() => navigateTab(item.id)}
                       aria-current={active ? 'page' : undefined}
-                      className={`flex min-h-[54px] w-[84px] flex-col items-center justify-center gap-0.5 rounded-[18px] px-2 text-xs transition-all ${
+                      className={`flex min-h-[52px] w-full max-w-[94px] flex-col items-center justify-center gap-0.5 rounded-[18px] px-2 text-xs transition-all ${
                         active
                           ? 'nav-gold-active font-bold text-[#1D1810]'
                           : 'font-medium text-[#F6EFDF]/90 hover:text-white'

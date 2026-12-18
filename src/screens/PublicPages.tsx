@@ -83,14 +83,14 @@ export function ResetPasswordPage({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden">
+    <div className="safe-sides relative min-h-dvh w-full overflow-x-clip">
       <BiblicalEnvironment
         environment={env}
         animationsEnabled={false}
         reducedMotion={true}
         fixedBackdrop={true}
       />
-      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-screen w-full max-w-[480px] flex-col justify-center px-4 py-6">
+      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-dvh w-full max-w-[480px] flex-col justify-center px-4 py-6">
         <div className="mb-4">
           <TopBrandBar
             leftSlot={
@@ -202,14 +202,14 @@ export function PublicLegalPage({
 }) {
   const env = ENVIRONMENTS[0];
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden">
+    <div className="safe-sides relative min-h-dvh w-full overflow-x-clip">
       <BiblicalEnvironment
         environment={env}
         animationsEnabled={false}
         reducedMotion={true}
         fixedBackdrop={true}
       />
-      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-screen w-full max-w-2xl flex-col px-4 py-6">
+      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 py-6">
         <div className="mb-4">
           <TopBrandBar
             leftSlot={
@@ -344,14 +344,14 @@ export function PublicDeleteAccountPage({
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden">
+    <div className="safe-sides relative min-h-dvh w-full overflow-x-clip">
       <BiblicalEnvironment
         environment={env}
         animationsEnabled={false}
         reducedMotion={true}
         fixedBackdrop={true}
       />
-      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-4 py-6">
+      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-4 py-6">
         <div className="mb-4">
           <TopBrandBar
             leftSlot={

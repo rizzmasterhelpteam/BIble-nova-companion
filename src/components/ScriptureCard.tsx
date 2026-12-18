@@ -37,7 +37,7 @@ export const ScriptureCard = memo(function ScriptureCard({
           : 'border-[#546346] bg-[#1F271B]/90 text-[#F6EFDF]'
       } ${compact ? 'p-3.5' : 'p-4 sm:p-5'}`}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <BookOpen
@@ -67,7 +67,7 @@ export const ScriptureCard = memo(function ScriptureCard({
             type="button"
             onClick={handleCopy}
             aria-label={`Copy ${scripture.reference}`}
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
+            className={`inline-flex h-11 w-11 items-center justify-center rounded-xl transition-colors ${
               isParchment
                 ? 'text-[#5A4D38] hover:bg-[#EBD5A0]/50 hover:text-[#1D1810]'
                 : 'text-[#C2BBA9] hover:bg-[#414B39]/50 hover:text-[#F6EFDF]'
@@ -82,7 +82,7 @@ export const ScriptureCard = memo(function ScriptureCard({
               onClick={() => setExpanded((v) => !v)}
               aria-expanded={expanded}
               aria-label={expanded ? `Collapse ${scripture.reference}` : `Expand ${scripture.reference}`}
-              className={`inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`inline-flex h-11 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                 isParchment
                   ? 'text-[#7C5312] hover:bg-[#EBD5A0]/50 hover:text-[#1D1810]'
                   : 'text-[#F3C55A] hover:bg-[#414B39]/50'

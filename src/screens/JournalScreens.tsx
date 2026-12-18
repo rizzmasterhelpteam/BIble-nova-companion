@@ -1,3 +1,4 @@
+import { useScreenScroll } from '../hooks/useScreenScroll';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
@@ -45,6 +46,7 @@ export function JournalScreens({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<JournalFilter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  useScreenScroll(selectedId);
 
   // Detail editing state
   const [editTitle, setEditTitle] = useState('');
@@ -174,7 +176,7 @@ export function JournalScreens({
   // ==================== DETAIL VIEW ====================
   if (selectedEntry) {
     return (
-      <div className="mx-auto flex w-full max-w-[660px] flex-col gap-4 pb-8">
+      <div className="mx-auto flex w-full max-w-[660px] flex-col gap-2 sm:gap-4 lg:pb-8">
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
@@ -376,12 +378,12 @@ export function JournalScreens({
 
   // ==================== JOURNAL LIST VIEW ====================
   return (
-    <div className="mx-auto flex w-full max-w-[660px] flex-col gap-4 pb-8">
+    <div className="mx-auto flex w-full max-w-[660px] flex-col gap-2 sm:gap-4 lg:pb-8">
       {/* Storybook Sky Header */}
-      <header className="relative z-10 mx-auto rounded-3xl bg-[radial-gradient(ellipse_at_center,rgba(255,248,225,0.92)_0%,rgba(255,248,225,0.58)_52%,rgba(255,248,225,0)_82%)] px-6 py-2 text-center">
+      <header className="relative z-10 mx-auto rounded-3xl bg-[radial-gradient(ellipse_at_center,rgba(255,248,225,0.92)_0%,rgba(255,248,225,0.58)_52%,rgba(255,248,225,0)_82%)] px-3 py-2 text-center sm:px-6">
         <div className="inline-flex items-center justify-center gap-1.5">
           <OliveSprig side="left" className="h-9 w-7 -rotate-45 opacity-95 drop-shadow" />
-          <h1 className="font-serif text-[32px] font-bold leading-none text-[#1D1810] sm:text-[38px]">
+          <h1 className="font-serif text-[clamp(22px,7vw,30px)] font-bold leading-none text-[#1D1810] sm:text-[38px]">
             Spiritual Journal
           </h1>
           <OliveSprig side="right" className="h-9 w-7 rotate-45 opacity-95 drop-shadow" />
@@ -392,16 +394,16 @@ export function JournalScreens({
         </p>
       </header>
 
-      <ParchmentSheet showSprigs={false} className="space-y-4 p-4 sm:p-6">
+      <ParchmentSheet showSprigs={false} className="p-3 sm:p-6">
         {/* Search & Filter */}
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B5D45]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by title, verse, or reflection..."
+              placeholder="Search title, verse or reflection"
               aria-label="Search journal entries"
               className="parchment-input h-11 w-full rounded-full pl-10 pr-4 text-sm font-medium"
             />
@@ -486,7 +488,7 @@ export function JournalScreens({
             ))}
           </div>
         ) : filteredEntries.length === 0 ? (
-          <div className="rounded-2xl border border-[#D8C69E] bg-[#FFFDF7] p-8 text-center">
+          <div className="rounded-2xl border border-[#D8C69E] bg-[#FFFDF7] px-4 py-5 text-center sm:p-8">
             <h2 className="font-serif text-2xl font-bold text-[#1D1810]">
               {entries.length === 0 ? 'Your journey begins here.' : 'No matching reflections found.'}
             </h2>
@@ -496,7 +498,7 @@ export function JournalScreens({
                 : 'Try adjusting your search phrase or switching between All, Talk, and Study.'}
             </p>
             {entries.length === 0 && (
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
                   onClick={onStartTalk}

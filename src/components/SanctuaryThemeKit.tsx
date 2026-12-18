@@ -139,16 +139,16 @@ export const ParchmentSheet = memo(function ParchmentSheet({
   className?: string;
 }) {
   return (
-    <div className={`parchment-sheet animate-sheet-enter relative rounded-[30px] px-5 py-6 sm:px-7 sm:py-7 ${className}`}>
+    <div className={`parchment-sheet animate-sheet-enter sheet-body relative rounded-[26px] sm:rounded-[30px] ${className}`}>
       {showSprigs && (
         <>
           <OliveSprig
             side="left"
-            className="absolute -left-0.5 top-10 h-14 w-10 opacity-85 sm:h-18 sm:w-12"
+            className="absolute -left-0.5 top-8 h-10 w-5 opacity-70 sm:top-10 sm:h-18 sm:w-12"
           />
           <OliveSprig
             side="right"
-            className="absolute -right-0.5 top-10 h-14 w-10 opacity-85 sm:h-18 sm:w-12"
+            className="absolute -right-0.5 top-8 h-10 w-5 opacity-70 sm:top-10 sm:h-18 sm:w-12"
           />
         </>
       )}
@@ -166,12 +166,12 @@ export function TopBrandBar({
   leftSlot?: ReactNode;
 }) {
   return (
-    <div className="relative z-20 flex items-center justify-between gap-2 px-1 py-1.5">
+    <div className="relative z-20 flex min-h-11 items-center justify-between gap-1 px-1">
       <div className="min-w-[44px]">{leftSlot}</div>
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-1.5 sm:gap-2.5">
         <BrandMark size={28} />
         <span aria-hidden="true" className="h-5 w-px bg-[#F6EFDF]/55" />
-        <span className="font-sans text-lg font-bold tracking-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]">
+        <span className="font-sans text-[clamp(15px,4.6vw,18px)] font-bold tracking-tight whitespace-nowrap text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]">
           Bible Nova Voice
         </span>
       </div>

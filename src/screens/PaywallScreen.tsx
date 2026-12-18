@@ -1,3 +1,4 @@
+import { useScreenScroll } from '../hooks/useScreenScroll';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, RefreshCw, Shield } from 'lucide-react';
 import {
@@ -51,6 +52,7 @@ export function PaywallScreen({
   onOpenLegal: (doc: LegalDocType) => void;
   reasonMessage?: string | null;
 }) {
+  useScreenScroll('paywall');
   const [catalog, setCatalog] = useState<BillingCatalogState | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlanId>('biblenova');
   const [busy, setBusy] = useState(false);
@@ -144,7 +146,7 @@ export function PaywallScreen({
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden">
+    <div className="safe-sides relative min-h-dvh w-full overflow-x-clip">
       <BiblicalEnvironment
         environment={sanctuaryEnv}
         animationsEnabled={!user.preferences.reducedMotion}
@@ -152,16 +154,16 @@ export function PaywallScreen({
         fixedBackdrop={true}
       />
 
-      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-screen w-full max-w-[600px] flex-col justify-between px-4 py-4 sm:px-6">
+      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-dvh w-full max-w-[600px] flex-col justify-between px-4 py-4 sm:px-6">
         <TopBrandBar
           leftSlot={
             <button
               type="button"
               onClick={onCloseToApp}
-              className="inline-flex h-10 items-center gap-1 rounded-full border border-[#F8E2A8]/45 bg-[#2A331C]/75 px-3 text-xs font-semibold text-[#FFFDF7] backdrop-blur-md hover:bg-[#2A331C]/95"
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-[#F8E2A8]/45 bg-[#2A331C]/75 px-2 text-xs font-semibold text-[#FFFDF7] backdrop-blur-md hover:bg-[#2A331C]/95"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>{user.entitlement.active ? 'Back' : 'Journal'}</span>
+              <span className="max-[400px]:sr-only">{user.entitlement.active ? 'Back' : 'Journal'}</span>
             </button>
           }
         />
@@ -173,22 +175,23 @@ export function PaywallScreen({
               action="open_hand"
               reducedMotion={user.preferences.reducedMotion}
               size="medium"
+              className="plan-mentor"
             />
             <StorybookSpeechBubble
               text="Take a calm, unhurried moment in Scripture whenever you need it."
               tailDirection="left"
-              className="mb-10 max-w-[205px] sm:max-w-[240px]"
+              className="mb-7 min-w-0 max-w-[56%] sm:max-w-[240px]"
             />
           </div>
 
-          <ParchmentSheet className="z-20 pt-7">
+          <ParchmentSheet className="z-20 pt-4 sm:pt-7">
             <div className="text-center">
               <h1 className="font-serif text-[28px] font-bold leading-tight text-[#1D1810] sm:text-[34px]">
                 Make time for your faith.
               </h1>
               <GoldFlourish className="mt-1.5 w-40" />
               <p className="mt-2 text-sm leading-relaxed text-[#3E3628] sm:text-[15px]">
-                Explore Scripture, find encouragement, and have meaningful conversations whenever you need them.
+                Explore Scripture with your personal Bible mentor.
               </p>
             </div>
 
@@ -207,7 +210,7 @@ export function PaywallScreen({
               </div>
             )}
 
-            <ul className="mt-5 grid grid-cols-1 gap-2 rounded-2xl border border-[#D8C69E] bg-[#FFFDF7] p-4 sm:grid-cols-2">
+            <ul className="mt-3 grid grid-cols-2 gap-2 rounded-2xl border border-[#D8C69E] bg-[#FFFDF7] p-2.5 sm:p-4">
               {BENEFITS.map((benefit) => (
                 <li key={benefit} className="flex items-start gap-2 text-xs font-medium text-[#2B2216] sm:text-sm">
                   <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#E6A324] text-[#1D1810]">
@@ -220,7 +223,7 @@ export function PaywallScreen({
 
             {/* Google Play Plan Selector — Monthly selected by default; never invents prices */}
             <div
-              className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2"
+              className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2"
               role="radiogroup"
               aria-label="Subscription plans"
             >
@@ -233,11 +236,11 @@ export function PaywallScreen({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => setSelectedPlan(product.productId)}
-                    className={`relative flex min-h-[90px] flex-col justify-between rounded-2xl p-4 text-left transition-all ${
+                    className={`relative flex min-h-[80px] flex-col justify-between rounded-2xl p-2.5 sm:p-4 text-left transition-all ${
                       selected ? 'parchment-tile-selected' : 'parchment-tile'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
                       <span className="font-serif text-base font-bold text-[#1D1810]">
                         {product.title}
                       </span>
@@ -278,12 +281,12 @@ export function PaywallScreen({
               })}
             </div>
 
-            <div className="mt-5 space-y-3">
+            <div className="mt-3 space-y-2">
               <button
                 type="button"
                 disabled={busy}
                 onClick={handleSubscribe}
-                className="btn-gold-gloss flex h-[54px] w-full items-center justify-center gap-2 rounded-full px-6 text-base font-bold disabled:opacity-60"
+                className="btn-gold-gloss flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full px-6 text-base font-bold disabled:opacity-60"
               >
                 <span>
                   {busy

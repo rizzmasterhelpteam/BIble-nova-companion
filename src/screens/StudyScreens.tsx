@@ -1,3 +1,4 @@
+import { useScreenScroll } from '../hooks/useScreenScroll';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
@@ -55,7 +56,7 @@ const BUILTIN_STUDIES: StudyCardMeta[] = [
   {
     id: 'understand_passage',
     title: 'Understand a Bible Passage',
-    shortDesc: 'Go deeper into a specific verse or chapter.',
+    shortDesc: 'Explore a verse or chapter in depth.',
     description:
       'Walk step by step through a chapter or verse—exploring who wrote it, what it meant, and how it speaks today.',
     icon: 'bible_glow',
@@ -64,7 +65,7 @@ const BUILTIN_STUDIES: StudyCardMeta[] = [
   {
     id: 'peace_difficult_times',
     title: 'Peace in Difficult Times',
-    shortDesc: "Find God's comfort and guidance when life feels hard.",
+    shortDesc: "Find comfort and guidance in Scripture.",
     description:
       'Bring anxiety, grief, or uncertainty into a calm, Scripture-grounded conversation without pressure.',
     icon: 'mountains_sun',
@@ -73,7 +74,7 @@ const BUILTIN_STUDIES: StudyCardMeta[] = [
   {
     id: 'prayer_together',
     title: 'Prayer Together',
-    shortDesc: 'Bring your heart to God in a guided prayer study.',
+    shortDesc: 'Follow a guided prayer study.',
     description:
       'Practice simple, heartfelt prayer together around gratitude, family, strength, forgiveness, or guidance.',
     icon: 'praying_hands',
@@ -179,6 +180,7 @@ export function StudyScreens({
   onJournalSaved: () => void;
 }) {
   const [phase, setPhase] = useState<StudyPhase>('hub');
+  useScreenScroll(phase);
   const [featuredVerse, setFeaturedVerse] = useState<ScriptureReference>(FEATURED_FALLBACK);
   const [featuredIdx, setFeaturedIdx] = useState(0);
   const [studyWhisper, setStudyWhisper] = useState<string | null>(null);
@@ -228,7 +230,7 @@ export function StudyScreens({
 
   const playerRef = useRef<MentorAudioPlayer | null>(null);
   const recorderRef = useRef<TurnAudioRecorder | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const messagesRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -281,7 +283,12 @@ export function StudyScreens({
   }, [user.preferences.playbackVolume]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: user.preferences.reducedMotion ? 'auto' : 'smooth' });
+    // Only advance the transcript. Scrolling an end marker also moves the page.
+    const transcript = messagesRef.current;
+    transcript?.scrollTo({
+      top: transcript.scrollHeight,
+      behavior: user.preferences.reducedMotion ? 'auto' : 'smooth',
+    });
   }, [messages, sending, user.preferences.reducedMotion]);
 
   const getMentorRms = useCallback(() => playerRef.current?.getRmsEnergy() || 0, []);
@@ -609,12 +616,12 @@ export function StudyScreens({
   // ==================== STUDY HUB (Matches cea7e55b Mockup 1:1) ====================
   if (phase === 'hub') {
     return (
-      <div className="mx-auto flex w-full max-w-[500px] flex-col pb-4 lg:max-w-[600px]">
+      <div className="mx-auto flex w-full max-w-[500px] flex-col lg:max-w-[600px] lg:pb-4">
         {/* Storybook Sky Header flanked by olive sprigs — luminous readability over any environment */}
-        <header className="relative z-10 mx-auto rounded-3xl bg-[radial-gradient(ellipse_at_center,rgba(255,248,225,0.95)_0%,rgba(255,248,225,0.74)_56%,rgba(255,248,225,0)_88%)] px-6 py-2.5 text-center">
+        <header className="relative z-10 mx-auto rounded-3xl bg-[radial-gradient(ellipse_at_center,rgba(255,248,225,0.95)_0%,rgba(255,248,225,0.74)_56%,rgba(255,248,225,0)_88%)] px-3 py-1 text-center sm:px-6 sm:py-2.5">
           <div className="inline-flex items-center justify-center gap-1.5">
             <OliveSprig side="left" className="h-9 w-7 -rotate-45 opacity-95 drop-shadow" />
-            <h1 className="font-serif text-[34px] font-bold leading-none text-[#1D1810] sm:text-[40px]">
+            <h1 className="font-serif text-[28px] font-bold leading-none text-[#1D1810] sm:text-[40px]">
               Bible Study
             </h1>
             <OliveSprig side="right" className="h-9 w-7 rotate-45 opacity-95 drop-shadow" />
@@ -626,8 +633,8 @@ export function StudyScreens({
         </header>
 
         {/* Mentor on Left + Cream Scripture Verse Card on Right */}
-        <div className="relative z-10 mt-1 -mb-5 flex items-end justify-between gap-2 px-1 sm:gap-4">
-          <div className="relative shrink-0">
+        <div className="relative z-10 -mb-5 flex items-end justify-between gap-1 sm:gap-4">
+          <div className="relative w-[46%] shrink-0 sm:w-52">
             {studyWhisper && (
               <div className="pointer-events-none absolute -top-12 left-1 z-30 w-44">
                 <StorybookSpeechBubble text={studyWhisper} tailDirection="bottom" />
@@ -639,10 +646,11 @@ export function StudyScreens({
               onTapReaction={handleStudyMentorTap}
               reducedMotion={user.preferences.reducedMotion}
               size="medium"
+              className="study-mentor"
             />
           </div>
 
-          <div className="relative mb-6 flex-1 rounded-[22px] border-[1.5px] border-[#D8C59A] bg-[#FFF8E8]/96 px-3.5 py-3 text-center shadow-[0_12px_28px_rgba(30,22,8,0.2)]">
+          <div className="relative mb-6 min-w-0 flex-1 rounded-[22px] border-[1.5px] border-[#D8C59A] bg-[#FFF8E8]/96 px-2 py-2.5 sm:px-3.5 text-center shadow-[0_12px_28px_rgba(30,22,8,0.2)]">
             <OliveSprig
               side="right"
               className="absolute -right-2 -top-4 h-10 w-8 rotate-12 opacity-90"
@@ -652,7 +660,7 @@ export function StudyScreens({
             </blockquote>
             <div className="mt-2 flex items-center justify-center gap-1.5">
               <span aria-hidden="true" className="h-px w-4 bg-[#C5A464]" />
-              <span className="whitespace-nowrap rounded-full bg-[#F2CA6E] px-2.5 py-0.5 text-[10.5px] font-bold tracking-wider text-[#261D0D] uppercase">
+              <span className="rounded-full bg-[#F2CA6E] px-2.5 py-0.5 text-[10.5px] font-bold tracking-wider text-[#261D0D] uppercase">
                 {featuredVerse.reference}
               </span>
               <span aria-hidden="true" className="h-px w-4 bg-[#C5A464]" />
@@ -661,23 +669,23 @@ export function StudyScreens({
         </div>
 
         {/* Parchment Container with 5 Stacked Study Rows */}
-        <ParchmentSheet showSprigs={false} className="z-20 p-3 sm:p-4">
-          <div className="space-y-2">
+        <ParchmentSheet showSprigs={false} className="z-20 p-2.5 sm:p-4">
+          <div className="space-y-1.5 sm:space-y-2">
             {BUILTIN_STUDIES.map((study) => (
               <button
                 key={study.id}
                 type="button"
                 onClick={() => openModeConfigurator(study.id)}
-                className="parchment-tile flex min-h-[68px] w-full items-center gap-3 rounded-[18px] px-3 py-2.5 text-left"
+                className="parchment-tile flex min-h-[60px] w-full items-center gap-2 rounded-[18px] px-2.5 py-1.5 sm:gap-3 sm:py-2.5 text-left"
               >
                 <span
-                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${study.iconBg}`}
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-12 sm:w-12 ${study.iconBg}`}
                 >
                   <StorybookIcon name={study.icon} className="h-9 w-9" />
                 </span>
                 <span aria-hidden="true" className="h-9 w-px bg-[#D7C7A0]" />
                 <div className="min-w-0 flex-1">
-                  <h2 className="font-serif text-[16.5px] font-bold leading-snug text-[#1D1810] sm:text-[18px]">
+                  <h2 className="font-serif text-base font-bold leading-tight text-[#1D1810] sm:text-[18px]">
                     {study.title}
                   </h2>
                   <p className="mt-0.5 text-xs leading-snug text-[#4B4132]">
@@ -692,18 +700,18 @@ export function StudyScreens({
             <button
               type="button"
               onClick={() => openModeConfigurator('custom_study')}
-              className="flex min-h-[72px] w-full items-center gap-3 rounded-[18px] border-2 border-dashed border-[#8E8765] bg-[#FFFDF7]/92 px-3 py-2.5 text-left transition-all hover:border-[#D99216] hover:bg-[#FFF8E4]"
+              className="flex min-h-[60px] w-full items-center gap-2 rounded-[18px] border-2 border-dashed border-[#8E8765] bg-[#FFFDF7]/92 px-2.5 py-1.5 sm:gap-3 sm:py-2.5 text-left transition-all hover:border-[#D99216] hover:bg-[#FFF8E4]"
             >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EAEAB8]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-12 sm:w-12 bg-[#EAEAB8]">
                 <StorybookIcon name="plus" className="h-8 w-8" />
               </span>
               <span aria-hidden="true" className="h-9 w-px bg-[#D7C7A0]" />
               <div className="min-w-0 flex-1">
-                <h2 className="font-serif text-[16.5px] font-bold leading-snug text-[#1D1810] sm:text-[18px]">
+                <h2 className="font-serif text-base font-bold leading-tight text-[#1D1810] sm:text-[18px]">
                   Create Your Own Study
                 </h2>
                 <p className="mt-0.5 text-xs leading-snug text-[#4B4132]">
-                  Choose a topic, passage, or question and study with your Bible mentor.
+                  Choose your own topic, passage, or question.
                 </p>
               </div>
               <ChevronRight className="h-4 w-4 shrink-0 text-[#3E3628]" />
@@ -718,7 +726,7 @@ export function StudyScreens({
   if (phase === 'configure') {
     const modeInfo = BUILTIN_STUDIES.find((s) => s.id === selectedMode);
     return (
-      <div className="mx-auto flex w-full max-w-[620px] flex-col gap-4 pb-6">
+      <div className="mx-auto flex w-full max-w-[620px] flex-col gap-2 sm:gap-4 sm:pb-6">
         <button
           type="button"
           onClick={() => setPhase('hub')}
@@ -729,7 +737,7 @@ export function StudyScreens({
         </button>
 
         <ParchmentSheet>
-          <form onSubmit={handleBeginStudy} className="space-y-5">
+          <form onSubmit={handleBeginStudy} className="space-y-3 sm:space-y-5">
             <div className="text-center">
               <p className="text-xs font-bold uppercase tracking-wide text-[#9A630D]">
                 {selectedMode === 'custom_study' ? 'Custom Study Builder' : 'Prepare Your Study'}
@@ -984,17 +992,17 @@ export function StudyScreens({
               </div>
             )}
 
-            <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-end">
+            <div className="flex flex-wrap-reverse justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setPhase('hub')}
-                className="btn-cream-outline h-12 rounded-full px-6 text-sm font-bold"
+                className="btn-cream-outline h-12 rounded-full px-4 text-sm font-bold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="btn-gold-gloss inline-flex h-12 items-center justify-center gap-2 rounded-full px-7 text-base font-bold"
+                className="btn-gold-gloss inline-flex h-12 items-center justify-center gap-2 rounded-full px-4 text-sm font-bold"
               >
                 <span>Start guided study</span>
                 <ArrowRight className="h-4 w-4" />
@@ -1009,7 +1017,7 @@ export function StudyScreens({
   // ==================== INTERACTIVE STUDY SESSION ====================
   if (phase === 'session') {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-8">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 sm:gap-4 sm:pb-8">
         {/* Top bar */}
         <div className="parchment-sheet flex flex-wrap items-center justify-between gap-3 rounded-[24px] px-4 py-3">
           <div className="flex items-center gap-2.5">
@@ -1065,10 +1073,10 @@ export function StudyScreens({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+        <div className="grid grid-cols-1 gap-2 lg:grid-cols-12 lg:gap-4 lg:items-start">
           {/* Left column: Compact animated mentor & referenced Scripture */}
           <div className="space-y-3 lg:col-span-4">
-            <ParchmentSheet showSprigs={false} className="p-4 text-center">
+            <ParchmentSheet showSprigs={false} className="p-2 text-center lg:p-4">
               <div className="flex justify-center">
                 <MentorAvatar
                   action={mentorAction}
@@ -1124,8 +1132,8 @@ export function StudyScreens({
           </div>
 
           {/* Right column: Study dialogue & voice/text input */}
-          <div className="parchment-sheet flex flex-col rounded-[28px] lg:col-span-8">
-            <div className="max-h-[460px] min-h-[300px] flex-1 space-y-3.5 overflow-y-auto p-5">
+          <div className="parchment-sheet flex min-w-0 flex-col rounded-[28px] lg:col-span-8">
+            <div ref={messagesRef} className="max-h-[min(460px,44dvh)] min-h-[min(208px,32dvh)] flex-auto space-y-3.5 overflow-y-auto p-3 lg:min-h-[300px] lg:max-h-[460px] lg:p-5">
               {error && (
                 <div
                   role="alert"
@@ -1162,7 +1170,6 @@ export function StudyScreens({
                   </div>
                 </div>
               )}
-              <div ref={messagesEndRef} />
             </div>
 
             {isRecording && (
@@ -1193,7 +1200,7 @@ export function StudyScreens({
                 <span className="text-xs font-semibold text-[#3E3628]">
                   Voice note recorded ({Math.max(1, Math.round(recordedClip.durationMs / 1000))}s)
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={handleDiscardClip}
@@ -1216,7 +1223,7 @@ export function StudyScreens({
 
             <form
               onSubmit={handleSendDraft}
-              className="flex items-center gap-2 border-t border-[#D7C7A0] p-4"
+              className="flex items-center gap-2 border-t border-[#D7C7A0] p-2 sm:p-4"
             >
               <button
                 type="button"
@@ -1255,7 +1262,7 @@ export function StudyScreens({
 
   // ==================== STUDY FEEDBACK ====================
   return (
-    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4 pb-8">
+    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-2 sm:gap-4 sm:pb-8">
       <ParchmentSheet>
         <div className="text-center">
           <p className="text-xs font-bold uppercase tracking-wide text-[#9A630D]">
