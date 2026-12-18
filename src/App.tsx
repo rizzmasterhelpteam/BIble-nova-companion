@@ -127,6 +127,7 @@ function AppContent() {
   const [devFeaturesEnabled, setDevFeaturesEnabled] = useState(false);
   const [testingAccessEnabled, setTestingAccessEnabled] = useState(false);
   const [user, setUser] = useState<PublicUser | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [devVerifyToken, setDevVerifyToken] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<MainTab>(loadSavedTab);
@@ -195,21 +196,58 @@ function AppContent() {
         try {
           void Browser.close().catch(() => {});
           const parsed = new URL(url);
-          const code = parsed.searchParams.get('code');
-          if (code && supabase) {
-            await supabase.auth.exchangeCodeForSession(code).catch(() => {});
+          const hashParams = new URLSearchParams(
+            parsed.hash.startsWith('#') ? parsed.hash.slice(1) : parsed.hash
+          );
+          const oauthError =
+            parsed.searchParams.get('error_description') ||
+            hashParams.get('error_description') ||
+            parsed.searchParams.get('error') ||
+            hashParams.get('error');
+          if (oauthError) {
+            setAuthError(oauthError.replace(/\+/g, ' '));
+            return;
           }
+
+          const code = parsed.searchParams.get('code');
+          const accessToken = hashParams.get('access_token');
+          const refreshToken = hashParams.get('refresh_token');
+
+          if (supabase) {
+            if (code) {
+              const { error: exchangeErr } = await supabase.auth.exchangeCodeForSession(code);
+              if (exchangeErr) {
+                setAuthError(exchangeErr.message || 'Unable to complete Google sign-in.');
+                return;
+              }
+            } else if (accessToken && refreshToken) {
+              const { error: setSessionErr } = await supabase.auth.setSession({
+                access_token: accessToken,
+                refresh_token: refreshToken,
+              });
+              if (setSessionErr) {
+                setAuthError(setSessionErr.message || 'Unable to restore Google sign-in session.');
+                return;
+              }
+            }
+          }
+
           const lower = url.toLowerCase();
           if (lower.includes('reset-password') || lower.includes('type=recovery')) {
             setPublicRoute('reset-password');
           } else if (supabase) {
             const session = await api.getSession();
             if (session.authenticated && session.user) {
+              setAuthError(null);
               setUser(session.user);
+            } else if (code || accessToken) {
+              setAuthError('Signed in with Google, but your profile could not be loaded.');
             }
           }
-        } catch {
-          // Ignore malformed external deep links
+        } catch (err) {
+          setAuthError(
+            err instanceof Error ? err.message : 'Unable to complete sign-in redirect.'
+          );
         }
       })();
     });
@@ -258,12 +296,33 @@ function AppContent() {
       try {
         if (supabase) {
           const params = new URLSearchParams(window.location.search);
+          const hashParams = new URLSearchParams(
+            window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash
+          );
+          const oauthError =
+            params.get('error_description') ||
+            hashParams.get('error_description') ||
+            params.get('error') ||
+            hashParams.get('error');
           const code = params.get('code');
-          if (code) {
-            await supabase.auth.exchangeCodeForSession(code).catch(() => {});
+          if (oauthError && active) {
+            setAuthError(oauthError.replace(/\+/g, ' '));
+          } else if (code) {
+            // `detectSessionInUrl: true` starts PKCE exchange on client init; avoid racing it.
+            const { data: existingData } = await supabase.auth.getSession();
+            if (!existingData.session) {
+              const { error: exchangeErr } = await supabase.auth.exchangeCodeForSession(code);
+              if (exchangeErr && active) {
+                setAuthError(exchangeErr.message || 'Unable to complete Google sign-in.');
+              }
+            }
+          }
+          if (code || oauthError || params.has('state')) {
             const cleaned = new URL(window.location.href);
             cleaned.searchParams.delete('code');
             cleaned.searchParams.delete('state');
+            cleaned.searchParams.delete('error');
+            cleaned.searchParams.delete('error_description');
             window.history.replaceState({}, '', `${cleaned.pathname}${cleaned.search}`);
           }
         }
@@ -463,6 +522,7 @@ function AppContent() {
 
   const handleSignedOut = useCallback(() => {
     clearAccountLocalCache();
+    setAuthError(null);
     void signOutGoogleNative();
     try {
       sessionStorage.setItem(MANUAL_SIGNOUT_KEY, '1');
@@ -541,12 +601,15 @@ function AppContent() {
         <AuthFlowScreen
           devFeaturesEnabled={devFeaturesEnabled}
           testingAccessEnabled={testingAccessEnabled}
+          externalError={authError}
+          onClearExternalError={() => setAuthError(null)}
           onAuthenticated={(authedUser, verifyTok) => {
             try {
               sessionStorage.removeItem(MANUAL_SIGNOUT_KEY);
             } catch {
               // ignore
             }
+            setAuthError(null);
             setUser(authedUser);
             if (verifyTok) setDevVerifyToken(verifyTok);
             if (!authedUser.entitlement.active && authedUser.onboarding.completed) {

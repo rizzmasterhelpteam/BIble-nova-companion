@@ -9,6 +9,22 @@ const DEFAULT_GOOGLE_WEB_CLIENT_ID =
 const getGoogleWebClientId = () =>
   (import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID || '').trim() || DEFAULT_GOOGLE_WEB_CLIENT_ID;
 
+/**
+ * Native Android Credential Manager requires an Android OAuth 2.0 client in Google Cloud
+ * matching BOTH the app package name (`com.biblenovacompanion.app`) AND the APK signing SHA-1
+ * (debug keystore and Play App Signing key). Until those SHA-1 fingerprints are registered in
+ * Google Cloud project `bible-nova-companion`, Play Services fails with
+ * `UNREGISTERED_ON_API_CONSOLE` -> `[16] Account reauth failed` -> `RESULT_CANCELED`.
+ *
+ * By default on Android we use Supabase Google OAuth in Chrome Custom Tabs
+ * (`@capacitor/browser` + PKCE deep-link `com.biblenovacompanion.app://auth/callback`), which
+ * uses the already-configured Web OAuth client and works reliably across debug, release, and
+ * Play Store builds. Set `VITE_GOOGLE_ANDROID_NATIVE_LOGIN="true"` to opt into native
+ * Credential Manager once all signing SHA-1s are registered in Google Cloud Console.
+ */
+const isNativeAndroidCredentialLoginEnabled = () =>
+  (import.meta.env.VITE_GOOGLE_ANDROID_NATIVE_LOGIN || '').trim().toLowerCase() === 'true';
+
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
@@ -47,6 +63,7 @@ async function ensureNativeSocialLogin(): Promise<void> {
     google: {
       webClientId: getGoogleWebClientId(),
       mode: 'online',
+      skipAuthOnlyAuthorizationAfterSignIn: true,
     },
   })
     .then(() => {
@@ -73,13 +90,18 @@ function shouldFallbackToBrowserOAuth(err: unknown): boolean {
   const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
   return (
     msg.includes('developer_error') ||
+    msg.includes('unregistered_on_api_console') ||
+    msg.includes('google cloud oauth') ||
+    msg.includes('account reauth failed') ||
+    /\b(?:28404|28444)\b/.test(msg) ||
     /\b(?:status|error|code)\s*[:#-]?\s*10\b/.test(msg) ||
     msg.includes('no credential') ||
     msg.includes('no credentials') ||
     msg.includes('credential manager') ||
     msg.includes('play services') ||
     msg.includes('not implemented') ||
-    msg.includes('16:')
+    msg.includes('16:') ||
+    msg.includes('[16]')
   );
 }
 
@@ -115,7 +137,7 @@ async function signInWithOAuthBrowser(): Promise<void> {
   if (error || !data?.url) {
     throw error || new Error('Could not start Google sign-in.');
   }
-  await Browser.open({ url: data.url });
+  await Browser.open({ url: data.url, toolbarColor: '#171C17' });
 }
 
 export async function signInWithGoogle(): Promise<{ status: 'signed_in' | 'redirecting' }> {
@@ -124,6 +146,11 @@ export async function signInWithGoogle(): Promise<{ status: 'signed_in' | 'redir
   }
 
   if (!Capacitor.isNativePlatform()) {
+    await signInWithOAuthBrowser();
+    return { status: 'redirecting' };
+  }
+
+  if (Capacitor.getPlatform() === 'android' && !isNativeAndroidCredentialLoginEnabled()) {
     await signInWithOAuthBrowser();
     return { status: 'redirecting' };
   }
@@ -139,7 +166,6 @@ export async function signInWithGoogle(): Promise<{ status: 'signed_in' | 'redir
     const res = await SocialLogin.login({
       provider: 'google',
       options: {
-        scopes: ['email', 'profile'],
         nonce: nonceDigest,
         style: 'standard',
       },
@@ -179,7 +205,6 @@ export async function signInWithGoogle(): Promise<{ status: 'signed_in' | 'redir
 }
 
 export async function signOutGoogleNative(): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
-  await ensureNativeSocialLogin().catch(() => undefined);
+  if (!Capacitor.isNativePlatform() || !socialLoginInitialized) return;
   await SocialLogin.logout({ provider: 'google' }).catch(() => undefined);
 }

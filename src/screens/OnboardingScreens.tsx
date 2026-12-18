@@ -125,11 +125,15 @@ const STYLE_OPTIONS: Array<{
 export function AuthFlowScreen({
   devFeaturesEnabled,
   testingAccessEnabled = false,
+  externalError = null,
+  onClearExternalError,
   onAuthenticated,
   onOpenLegal,
 }: {
   devFeaturesEnabled: boolean;
   testingAccessEnabled?: boolean;
+  externalError?: string | null;
+  onClearExternalError?: () => void;
   onAuthenticated: (user: PublicUser, devVerifyToken?: string) => void;
   onOpenLegal: (doc: LegalDocType) => void;
 }) {
@@ -157,6 +161,7 @@ export function AuthFlowScreen({
   const handleGoogleSignIn = async () => {
     if (busy || googleBusy) return;
     setError(null);
+    onClearExternalError?.();
     setInfo(null);
     setGoogleBusy(true);
     try {
@@ -529,12 +534,12 @@ export function AuthFlowScreen({
                   )}
                 </div>
 
-                {error && (
+                {(error || externalError) && (
                   <div
                     role="alert"
                     className="rounded-2xl border border-amber-700/35 bg-amber-100/90 px-4 py-2.5 text-xs font-medium text-amber-950"
                   >
-                    {error}
+                    {error || externalError}
                   </div>
                 )}
 
@@ -604,12 +609,12 @@ export function AuthFlowScreen({
                   </p>
                 </div>
 
-                {error && (
+                {(error || externalError) && (
                   <div
                     role="alert"
                     className="rounded-2xl border border-amber-700/35 bg-amber-100/90 px-4 py-2.5 text-xs font-medium text-amber-950"
                   >
-                    {error}
+                    {error || externalError}
                   </div>
                 )}
                 {info && (
@@ -741,12 +746,12 @@ export function AuthFlowScreen({
                   </p>
                 </div>
 
-                {error && (
+                {(error || externalError) && (
                   <div
                     role="alert"
                     className="rounded-2xl border border-amber-700/35 bg-amber-100/90 px-4 py-2.5 text-xs font-medium text-amber-950"
                   >
-                    {error}
+                    {error || externalError}
                   </div>
                 )}
 
