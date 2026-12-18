@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useState } from 'react';
 import type { EnvironmentMeta } from '../../shared/types';
 
 interface BiblicalEnvironmentProps {
@@ -16,27 +16,7 @@ export const BiblicalEnvironment = memo(function BiblicalEnvironment({
   className = '',
   fixedBackdrop = false,
 }: BiblicalEnvironmentProps) {
-  const [loadedSrc, setLoadedSrc] = useState(environment.imagePath);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-    if (loadedSrc === environment.imagePath) return;
-    let cancelled = false;
-    const img = new Image();
-    img.decoding = 'async';
-    img.src = environment.imagePath;
-    img.onload = () => {
-      if (!cancelled) setLoadedSrc(environment.imagePath);
-    };
-    img.onerror = () => {
-      if (!cancelled) setFailed(true);
-    };
-    return () => {
-      cancelled = true;
-    };
-  }, [environment.imagePath, loadedSrc]);
-
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showMotion = animationsEnabled && !reducedMotion;
 
   return (
@@ -47,14 +27,17 @@ export const BiblicalEnvironment = memo(function BiblicalEnvironment({
       aria-hidden="true"
     >
       {/* Radiant full-bleed illustrated biblical landscape */}
-      {!failed ? (
+      {failedSrc !== environment.imagePath ? (
         <img
-          src={loadedSrc}
+          key={environment.imagePath}
+          src={environment.imagePath}
+          onError={() => setFailedSrc(environment.imagePath)}
+          onLoad={() => setFailedSrc(null)}
           alt=""
           decoding="async"
           fetchPriority="high"
           referrerPolicy="no-referrer"
-          className="h-full w-full object-cover object-center transition-opacity duration-500 brightness-[1.05] saturate-[1.06]"
+          className="h-full w-full object-cover object-center brightness-[1.05] saturate-[1.06]"
         />
       ) : (
         <div className="h-full w-full bg-gradient-to-b from-[#6C8968] via-[#BFA972] to-[#343E25]" />

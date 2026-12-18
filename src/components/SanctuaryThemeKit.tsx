@@ -107,7 +107,7 @@ export const StorybookSpeechBubble = memo(function StorybookSpeechBubble({
 }) {
   return (
     <div
-      className={`animate-sheet-enter relative rounded-[26px] border-[1.5px] border-[#4A3B22] bg-[#FFF9EB] px-4 py-2.5 text-center shadow-[0_10px_26px_rgba(24,20,10,0.24)] ${className}`}
+      className={`relative rounded-[26px] border-[1.5px] border-[#4A3B22] bg-[#FFF9EB] px-4 py-2.5 text-center shadow-[0_10px_26px_rgba(24,20,10,0.24)] ${className}`}
     >
       <p className="font-serif text-[13px] font-medium italic leading-snug text-[#1D1810] sm:text-sm">
         {text}
@@ -139,7 +139,7 @@ export const ParchmentSheet = memo(function ParchmentSheet({
   className?: string;
 }) {
   return (
-    <div className={`parchment-sheet animate-sheet-enter sheet-body relative rounded-[26px] sm:rounded-[30px] ${className}`}>
+    <div className={`parchment-sheet sheet-body relative rounded-[26px] sm:rounded-[30px] ${className}`}>
       {showSprigs && (
         <>
           <OliveSprig

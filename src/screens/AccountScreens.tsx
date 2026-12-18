@@ -1,5 +1,6 @@
+import { useScreenState } from '../hooks/useScreenState';
 import { useScreenScroll } from '../hooks/useScreenScroll';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -157,7 +158,7 @@ export function AccountScreens({
   onSelectEnvironment: (envId: EnvironmentId, autoDayNight: boolean) => void;
   onJournalCleared: () => void;
 }) {
-  const [section, setSection] = useState<AccountSection>(initialSection);
+  const [section, setSection] = useScreenState<AccountSection>(initialSection);
   useScreenScroll(section);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -198,10 +199,6 @@ export function AccountScreens({
   const getPreviewSpeechRms = useCallback(() => sampleDemoSpeechRms(performance.now()), []);
 
   useEffect(() => {
-    setSection(initialSection);
-  }, [initialSection]);
-
-  useEffect(() => {
     setName(user.name);
     setEmail(user.email);
     setGoal(user.onboarding.goal || '');
@@ -209,7 +206,7 @@ export function AccountScreens({
     setTradition(user.preferences.tradition);
   }, [user]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     void api
       .getTranslations()
       .then((res) => setTranslations(res.translations))

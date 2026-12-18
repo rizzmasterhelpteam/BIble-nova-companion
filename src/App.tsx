@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, ViewTransition, useCallback, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
@@ -31,6 +31,9 @@ import {
   ResetPasswordPage,
 } from './screens/PublicPages';
 import { StudyScreens } from './screens/StudyScreens';
+import { preloadMentorSprites } from './hooks/useRiggedStage';
+import { useScreenScroll } from './hooks/useScreenScroll';
+import { changeScreen, useScreenState } from './hooks/useScreenState';
 import { api } from './services/api';
 import { signOutGoogleNative } from './services/googleAuth';
 import { supabase } from './services/supabaseClient';
@@ -101,7 +104,9 @@ function clearAccountLocalCache(): void {
 export default function App() {
   return (
     <SanctuaryErrorBoundary>
-      <AppContent />
+      <ViewTransition name="screen">
+        <AppContent />
+      </ViewTransition>
     </SanctuaryErrorBoundary>
   );
 }
@@ -123,18 +128,21 @@ function detectPublicRoute(): PublicRoute {
 
 function AppContent() {
   const [booting, setBooting] = useState(true);
-  const [publicRoute, setPublicRoute] = useState<PublicRoute>(detectPublicRoute);
+  const [publicRoute, setPublicRoute] = useScreenState<PublicRoute>(detectPublicRoute);
   const [devFeaturesEnabled, setDevFeaturesEnabled] = useState(false);
   const [testingAccessEnabled, setTestingAccessEnabled] = useState(false);
   const [user, setUser] = useState<PublicUser | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [devVerifyToken, setDevVerifyToken] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<MainTab>(loadSavedTab);
-  const [accountInitialSection, setAccountInitialSection] = useState<AccountSection>('menu');
-  const [paywallOpen, setPaywallOpen] = useState(false);
+  const [activeTab, setActiveTab] = useScreenState<MainTab>(loadSavedTab);
+  const [accountInitialSection, setAccountInitialSection] = useScreenState<AccountSection>('menu');
+  const [paywallOpen, setPaywallVisible] = useState(false);
+  const setPaywallOpen = useCallback((open: boolean) => {
+    changeScreen(() => setPaywallVisible(open));
+  }, []);
   const [paywallReason, setPaywallReason] = useState<string | null>(null);
-  const [legalDoc, setLegalDoc] = useState<LegalDocType | null>(null);
+  const [legalDoc, setLegalDoc] = useScreenState<LegalDocType | null>(null);
   const [journalRefreshNonce, setJournalRefreshNonce] = useState(0);
   const [immersiveOverlay, setImmersiveOverlay] = useState(false);
 
@@ -144,36 +152,8 @@ function AppContent() {
     user ? user.preferences.autoDayNight : localEnvPref.autoDayNight
   );
 
-  // Quietly warm-cache core mentor sprites during idle time so pose changes & lip-sync have zero flicker
-  useEffect(() => {
-    const sprites = [
-      '/assets/mentor/hero.webp?v=2',
-      '/assets/mentor/speaking_closed.webp?v=5',
-      '/assets/mentor/speaking_mid.webp?v=5',
-      '/assets/mentor/speaking_wide.webp?v=6',
-      '/assets/mentor/speaking_round.webp?v=6',
-      '/assets/mentor/speaking_blink_eyes.webp?v=5',
-      '/assets/mentor/action_teach.webp?v=2',
-      '/assets/mentor/action_open_hand.webp?v=2',
-    ];
-    const preload = () => {
-      for (const src of sprites) {
-        const img = new Image();
-        img.decoding = 'async';
-        img.src = src;
-      }
-    };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (w.requestIdleCallback) {
-      const id = w.requestIdleCallback(preload);
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(preload, 600);
-    return () => window.clearTimeout(timer);
-  }, []);
+  useScreenScroll(publicRoute);
+  useEffect(preloadMentorSprites, []);
 
   // Configure Capacitor native status bar, splash hide, deep-link URLs, and hardware back button
   useEffect(() => {
@@ -238,7 +218,7 @@ function AppContent() {
             const session = await api.getSession();
             if (session.authenticated && session.user) {
               setAuthError(null);
-              setUser(session.user);
+              changeScreen(() => setUser(session.user));
             } else if (code || accessToken) {
               setAuthError('Signed in with Google, but your profile could not be loaded.');
             }
@@ -258,9 +238,24 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    if (!booting && Capacitor.isNativePlatform()) {
+    if (booting || !Capacitor.isNativePlatform()) return;
+    // Cold launch has no outgoing screen. Keep the native splash over the first
+    // paint until the visible artwork is decoded, with a bound for failed loads.
+    let cancelled = false;
+    const show = () => {
+      if (cancelled) return;
+      cancelled = true;
       void SplashScreen.hide().catch(() => {});
-    }
+    };
+    const timeout = window.setTimeout(show, 650);
+    const images = Array.from(document.images).filter((img) => img.loading !== 'lazy' && img.offsetWidth);
+    void Promise.allSettled(images.map((img) => img.decode?.())).then(() => {
+      if (!cancelled) requestAnimationFrame(() => requestAnimationFrame(show));
+    });
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
   }, [booting]);
 
   useEffect(() => {
@@ -271,13 +266,13 @@ function AppContent() {
       if (event === 'PASSWORD_RECOVERY') {
         setPublicRoute('reset-password');
       } else if (event === 'SIGNED_OUT') {
-        setUser(null);
+        changeScreen(() => setUser(null));
       } else if (event === 'SIGNED_IN') {
         void api
           .getSession()
           .then((session) => {
             if (session.authenticated && session.user) {
-              setUser(session.user);
+              changeScreen(() => setUser(session.user));
             }
           })
           .catch(() => {});
@@ -343,7 +338,7 @@ function AppContent() {
         if (session.authenticated && session.user) {
           setUser(session.user);
           if (autostart === 'paywall') {
-            setPaywallOpen(true);
+            setPaywallVisible(true);
           }
         } else if (
           session.testingAccessEnabled &&
@@ -368,7 +363,7 @@ function AppContent() {
             const demo = await api.demoSignIn('sam@example.com');
             if (active) {
               setUser(demo.user);
-              setPaywallOpen(true);
+              setPaywallVisible(true);
             }
           } catch {
             // Fall back to Welcome screen cleanly
@@ -377,7 +372,10 @@ function AppContent() {
       } catch {
         // Keep unauthenticated state if network fails
       } finally {
-        if (active) setBooting(false);
+        if (active) {
+          if (Capacitor.isNativePlatform()) setBooting(false);
+          else changeScreen(() => setBooting(false));
+        }
       }
     };
     void bootstrap();
@@ -411,8 +409,11 @@ function AppContent() {
 
   // Android hardware back button & browser history support
   const navigateTab = useCallback((nextTab: MainTab) => {
-    document.querySelector('.app-content')?.scrollTo(0, 0);
     setActiveTab(nextTab);
+    if (nextTab === activeTab) {
+      document.querySelector('.app-content')?.scrollTo(0, 0);
+      return;
+    }
     setAccountInitialSection('menu');
     setPaywallOpen(false);
     try {
@@ -420,7 +421,7 @@ function AppContent() {
     } catch {
       // ignore sandboxed history errors
     }
-  }, []);
+  }, [activeTab]);
 
   useEffect(() => {
     const onPopState = (ev: PopStateEvent) => {
@@ -482,14 +483,16 @@ function AppContent() {
     async (envId: EnvironmentId, autoDayNight: boolean) => {
       saveLocalEnvironmentPref({ environmentId: envId, autoDayNight });
       if (!user) return;
-      setUser((prev) =>
-        prev
-          ? {
-              ...prev,
-              preferences: { ...prev.preferences, environmentId: envId, autoDayNight },
-            }
-          : prev
-      );
+      changeScreen(() => {
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                preferences: { ...prev.preferences, environmentId: envId, autoDayNight },
+              }
+            : prev
+        );
+      });
       try {
         const res = await api.updatePreferences({ environmentId: envId, autoDayNight });
         setUser(res.user);
@@ -529,7 +532,7 @@ function AppContent() {
     } catch {
       // ignore
     }
-    setUser(null);
+    changeScreen(() => setUser(null));
     setPaywallOpen(false);
     setImmersiveOverlay(false);
     setActiveTab('talk');
@@ -610,7 +613,7 @@ function AppContent() {
               // ignore
             }
             setAuthError(null);
-            setUser(authedUser);
+            changeScreen(() => setUser(authedUser));
             if (verifyTok) setDevVerifyToken(verifyTok);
             if (!authedUser.entitlement.active && authedUser.onboarding.completed) {
               setPaywallOpen(false);
@@ -630,7 +633,7 @@ function AppContent() {
         <OnboardingScreens
           user={user}
           onCompleted={(updatedUser) => {
-            setUser(updatedUser);
+            changeScreen(() => setUser(updatedUser));
             if (!updatedUser.entitlement.active) {
               setPaywallReason(
                 'Your personalized plan is ready. Subscribe to begin unlimited Bible voice conversations and guided studies.'
@@ -710,7 +713,7 @@ function AppContent() {
                     type="button"
                     onClick={() => navigateTab(item.id)}
                     aria-current={active ? 'page' : undefined}
-                    className={`flex h-12 w-full items-center gap-3 rounded-2xl px-3.5 text-sm transition-all ${
+                    className={`flex h-12 w-full items-center gap-3 rounded-2xl px-3.5 text-sm ${
                       active
                         ? 'nav-gold-active font-bold text-[#1D1810]'
                         : 'font-medium text-[#F6EFDF]/90 hover:bg-white/10 hover:text-white'
@@ -818,6 +821,7 @@ function AppContent() {
 
           {activeTab === 'you' && (
             <AccountScreens
+              key={accountInitialSection}
               user={user}
               initialSection={accountInitialSection}
               devVerifyToken={devVerifyToken}
@@ -856,7 +860,7 @@ function AppContent() {
                       type="button"
                       onClick={() => navigateTab(item.id)}
                       aria-current={active ? 'page' : undefined}
-                      className={`flex min-h-[52px] w-full max-w-[94px] flex-col items-center justify-center gap-0.5 rounded-[18px] px-2 text-xs transition-all ${
+                      className={`flex min-h-[52px] w-full max-w-[94px] flex-col items-center justify-center gap-0.5 rounded-[18px] px-2 text-xs ${
                         active
                           ? 'nav-gold-active font-bold text-[#1D1810]'
                           : 'font-medium text-[#F6EFDF]/90 hover:text-white'

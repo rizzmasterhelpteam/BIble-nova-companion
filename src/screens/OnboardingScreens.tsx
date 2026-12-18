@@ -1,3 +1,4 @@
+import { useScreenState } from '../hooks/useScreenState';
 import { useScreenScroll } from '../hooks/useScreenScroll';
 import { useState, type FormEvent } from 'react';
 import {
@@ -138,7 +139,7 @@ export function AuthFlowScreen({
   onAuthenticated: (user: PublicUser, devVerifyToken?: string) => void;
   onOpenLegal: (doc: LegalDocType) => void;
 }) {
-  const [view, setView] = useState<AuthView>('welcome');
+  const [view, setView] = useScreenState<AuthView>('welcome');
   useScreenScroll(view);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -476,6 +477,7 @@ export function AuthFlowScreen({
         <div className="mt-auto flex flex-col items-center">
           <div className="relative z-10 -mb-6 flex justify-center sm:-mb-7">
             <MentorAvatar
+              key={view}
               action={mentorAction}
               reducedMotion={false}
               size="stage"
@@ -1100,7 +1102,7 @@ export function OnboardingScreens({
   user: PublicUser;
   onCompleted: (updatedUser: PublicUser) => void;
 }) {
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useScreenState<1 | 2 | 3 | 4>(1);
   useScreenScroll(step);
   const [goal, setGoal] = useState(user.onboarding.goal || 'Understand the Bible better');
   const [friction, setFriction] = useState(user.onboarding.friction || 'Stress and uncertainty');
@@ -1203,6 +1205,7 @@ export function OnboardingScreens({
         <div className="mt-auto flex flex-col items-center pt-1">
           <div className="relative z-10 -mb-6 flex w-full items-center justify-center gap-1 sm:-mb-7" hidden={step === 3}>
             <MentorAvatar
+              key={step}
               action={mentorAction}
               reducedMotion={user.preferences.reducedMotion}
               size="stage"

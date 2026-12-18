@@ -1,5 +1,6 @@
+import { changeScreen, useScreenState } from '../hooks/useScreenState';
 import { useScreenScroll } from '../hooks/useScreenScroll';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -124,9 +125,15 @@ export function MentorScreens({
   onJournalSaved: () => void;
   onActiveOverlayChange: (immersive: boolean) => void;
 }) {
-  const [phase, setPhase] = useState<TalkPhase>('home');
+  const [phase, setCurrentPhase] = useState<TalkPhase>('home');
+  const setPhase = useCallback((next: TalkPhase) => {
+    changeScreen(() => {
+      setCurrentPhase(next);
+      onActiveOverlayChange(next === 'consent' || next === 'active');
+    });
+  }, [onActiveOverlayChange]);
   useScreenScroll(phase);
-  const [envMenuOpen, setEnvMenuOpen] = useState(false);
+  const [envMenuOpen, setEnvMenuOpen] = useScreenState(false);
   const [tapIndex, setTapIndex] = useState(-1);
   const [tapBubbleVisible, setTapBubbleVisible] = useState(false);
   const envMenuRef = useRef<HTMLDivElement | null>(null);
@@ -152,8 +159,8 @@ export function MentorScreens({
   const [micMuted, setMicMuted] = useState(false);
   const [micCapturing, setMicCapturing] = useState(false);
   const [speakerMuted, setSpeakerMuted] = useState(!user.preferences.spokenReplies);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useScreenState(false);
+  const [reportOpen, setReportOpen] = useScreenState(false);
   const [reportReason, setReportReason] = useState('');
   const [reportSubmitted, setReportSubmitted] = useState(false);
   const [textDraft, setTextDraft] = useState('');
@@ -208,11 +215,11 @@ export function MentorScreens({
     messagesRef.current = messages;
   }, [messages]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     phaseRef.current = phase;
-    onActiveOverlayChange(phase === 'consent' || phase === 'active');
-    return () => onActiveOverlayChange(false);
-  }, [phase, onActiveOverlayChange]);
+  }, [phase]);
+
+  useEffect(() => () => onActiveOverlayChange(false), [onActiveOverlayChange]);
 
   // Initialize audio player once
   useEffect(() => {
@@ -375,23 +382,20 @@ export function MentorScreens({
     } finally {
       setRecapLoading(false);
     }
-  }, [stopAllLiveResources]);
+  }, [stopAllLiveResources, setPhase]);
 
   // Strict 5-minute countdown timer
   useEffect(() => {
     if (phase !== 'active') return;
     const interval = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          void transitionToReflection();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => clearInterval(interval);
-  }, [phase, transitionToReflection]);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'active' && secondsLeft === 0) void transitionToReflection();
+  }, [phase, secondsLeft, transitionToReflection]);
 
   const startActiveSession = async (mode: TalkInputMode) => {
     if (!user.entitlement.active) {
@@ -758,7 +762,7 @@ export function MentorScreens({
             </button>
 
             {envMenuOpen && (
-              <div className="parchment-sheet animate-sheet-enter absolute right-0 top-12 z-40 max-h-[min(60dvh,420px)] w-68 max-w-[85vw] overflow-y-auto overscroll-contain rounded-2xl p-2 shadow-2xl">
+              <div className="parchment-sheet absolute right-0 top-12 z-40 max-h-[min(60dvh,420px)] w-68 max-w-[85vw] overflow-y-auto overscroll-contain rounded-2xl p-2 shadow-2xl">
                 <button
                   type="button"
                   onClick={() => {
@@ -1143,7 +1147,7 @@ export function MentorScreens({
                 </p>
               )}
               {messages.length === 0 && !sendingTurn && !liveCaption && (
-                <div className="animate-sheet-enter flex w-full max-w-xl shrink-0 flex-col items-center gap-2 pt-1">
+                <div className="flex w-full max-w-xl shrink-0 flex-col items-center gap-2 pt-1">
                   <div className="starter-hint rounded-full border border-[#F5D687]/45 bg-[#2A331C]/75 px-4 py-1.5 text-center text-xs font-semibold text-[#FFFDF7] backdrop-blur-md">
                     {inputMode === 'keyboard' ? 'Choose a prompt or write a message' : 'Choose a prompt or speak aloud'}
                   </div>
@@ -1456,6 +1460,7 @@ export function MentorScreens({
     <div className="mx-auto max-w-[600px] pb-8">
       <div className="relative -mb-6 flex justify-center">
         <MentorAvatar
+          key="reflection"
           action="pray"
           reducedMotion={user.preferences.reducedMotion}
           size="medium"

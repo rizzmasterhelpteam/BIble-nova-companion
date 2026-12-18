@@ -1,3 +1,4 @@
+import { useScreenState } from '../hooks/useScreenState';
 import { useEffect, useState, type FormEvent } from 'react';
 import { AlertTriangle, ArrowLeft, Check, Lock, Mail } from 'lucide-react';
 import { ENVIRONMENTS, type PublicUser } from '../../shared/types';
@@ -16,7 +17,7 @@ export function ResetPasswordPage({ onDone }: { onDone: () => void }) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useScreenState(false);
 
   const env = ENVIRONMENTS[0];
 
@@ -305,7 +306,7 @@ export function PublicDeleteAccountPage({
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [deleted, setDeleted] = useState(false);
+  const [deleted, setDeleted] = useScreenState(false);
 
   const env = ENVIRONMENTS[0];
   const usingSupabase = isSupabaseClientConfigured();

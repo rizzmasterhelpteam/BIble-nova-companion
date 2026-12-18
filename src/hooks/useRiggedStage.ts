@@ -76,6 +76,10 @@ export function preloadAndDecodeSprite(src: string): Promise<boolean> {
   return promise;
 }
 
+export function preloadMentorSprites() {
+  for (const url of ALL_SPRITE_URLS) void preloadAndDecodeSprite(url);
+}
+
 export interface RiggedStageState {
   displayedAction: MentorAction;
   displayedSprite: string;
@@ -171,13 +175,6 @@ export function useRiggedStage(params: {
     displayedActionRef.current = stage.displayedAction;
     lastAppliedFaceRef.current.mouthFrame = null;
   }, [stage.displayedAction]);
-
-  // Warm-cache all 10 mentor poses + all 4 pixel-locked talking & blink frames once
-  useEffect(() => {
-    for (const url of ALL_SPRITE_URLS) {
-      void preloadAndDecodeSprite(url);
-    }
-  }, []);
 
   // Keep the previous pose visible until the next sprite is ready.
   useEffect(() => {

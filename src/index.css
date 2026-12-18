@@ -164,19 +164,29 @@
     inset 0 1px 0 rgba(255, 250, 224, 0.9);
 }
 
-@keyframes sheet-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+/* The previous screen covers the destination from the first frame.
+   Keep the new view fully painted underneath, including its navigation. */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(screen) {
+  animation: none;
 }
 
-.animate-sheet-enter {
-  animation: sheet-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+::view-transition-old(screen) {
+  z-index: 1;
+  mix-blend-mode: normal;
+  animation: screen-leave 160ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+::view-transition-new(screen) {
+  mix-blend-mode: normal;
+  animation: none;
+}
+
+@keyframes screen-leave {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 /* Capacitor supplies CSS insets on edge-to-edge WebViews. On older versions
@@ -410,8 +420,7 @@ body::after {
   .animate-leaf-sway,
   .animate-candle-flicker,
   .animate-water-shimmer,
-  .animate-star-twinkle,
-  .animate-sheet-enter {
+  .animate-star-twinkle {
     animation: none !important;
   }
 }
@@ -425,8 +434,7 @@ body::after {
 .reduced-motion .animate-leaf-sway,
 .reduced-motion .animate-candle-flicker,
 .reduced-motion .animate-water-shimmer,
-.reduced-motion .animate-star-twinkle,
-.reduced-motion .animate-sheet-enter {
+.reduced-motion .animate-star-twinkle {
   animation: none !important;
   transition-duration: 0.01ms !important;
 }

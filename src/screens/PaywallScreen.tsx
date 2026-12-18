@@ -1,5 +1,5 @@
 import { useScreenScroll } from '../hooks/useScreenScroll';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, RefreshCw, Shield } from 'lucide-react';
 import {
   ENVIRONMENTS,
@@ -61,7 +61,7 @@ export function PaywallScreen({
 
   const sanctuaryEnv = ENVIRONMENTS.find((e) => e.id === 'candlelit_sanctuary') || ENVIRONMENTS[0];
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let active = true;
     void BillingService.loadCatalog()
       .then((c) => {
@@ -226,7 +226,11 @@ export function PaywallScreen({
               className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2"
               role="radiogroup"
               aria-label="Subscription plans"
+              aria-busy={!catalog && !error}
             >
+              {!catalog && !error && [0, 1].map((slot) => (
+                <div key={slot} aria-hidden="true" className="min-h-[80px] rounded-2xl bg-[#EEDFB8]" />
+              ))}
               {(catalog?.products || []).map((product) => {
                 const selected = selectedPlan === product.productId;
                 return (
@@ -284,18 +288,20 @@ export function PaywallScreen({
             <div className="mt-3 space-y-2">
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || !catalog?.products.length}
                 onClick={handleSubscribe}
                 className="btn-gold-gloss flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full px-6 text-base font-bold disabled:opacity-60"
               >
                 <span>
-                  {busy
-                    ? 'Activating plan...'
-                    : catalog?.testingAccessEnabled && !catalog?.nativeBridgeAvailable
-                      ? `Activate ${getPlanDisplayLabel(selectedPlan)} (Testing Access)`
-                      : `Continue with ${getPlanDisplayLabel(selectedPlan)} via Google Play`}
+                  {!catalog?.products.length
+                    ? (error || catalog ? 'Plans unavailable' : 'Loading plans...')
+                    : busy
+                      ? 'Activating plan...'
+                      : catalog.testingAccessEnabled && !catalog.nativeBridgeAvailable
+                        ? `Activate ${getPlanDisplayLabel(selectedPlan)} (Testing Access)`
+                        : `Continue with ${getPlanDisplayLabel(selectedPlan)} via Google Play`}
                 </span>
-                {!busy && <ArrowRight className="h-5 w-5" />}
+                {!busy && !!catalog?.products.length && <ArrowRight className="h-5 w-5" />}
               </button>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-semibold text-[#5C4E38]">

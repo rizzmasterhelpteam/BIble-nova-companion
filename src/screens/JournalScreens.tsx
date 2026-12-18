@@ -1,5 +1,6 @@
+import { changeScreen } from '../hooks/useScreenState';
 import { useScreenScroll } from '../hooks/useScreenScroll';
-import { useEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -73,7 +74,7 @@ export function JournalScreens({
     }
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     void loadEntries();
   }, [refreshNonce]);
 
@@ -82,16 +83,17 @@ export function JournalScreens({
     [entries, selectedId]
   );
 
-  useEffect(() => {
-    if (selectedEntry) {
-      setEditTitle(selectedEntry.title);
-      setEditNotes(selectedEntry.userNotes || '');
+  const openEntry = (entry: JournalEntry) => {
+    changeScreen(() => {
+      setSelectedId(entry.id);
+      setEditTitle(entry.title);
+      setEditNotes(entry.userNotes || '');
       setShowTranscript(false);
       setSaveToast(null);
       setCopiedRefs(false);
       setConfirmDeleteId(null);
-    }
-  }, [selectedEntry?.id]);
+    });
+  };
 
   const filteredEntries = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -130,9 +132,11 @@ export function JournalScreens({
   const handleDeleteEntry = async (id: string) => {
     try {
       await api.deleteJournal(id);
-      setEntries((prev) => prev.filter((e) => e.id !== id));
-      setSelectedId(null);
-      setConfirmDeleteId(null);
+      changeScreen(() => {
+        setEntries((prev) => prev.filter((e) => e.id !== id));
+        setSelectedId(null);
+        setConfirmDeleteId(null);
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to delete entry.');
     }
@@ -180,7 +184,7 @@ export function JournalScreens({
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setSelectedId(null)}
+            onClick={() => changeScreen(() => setSelectedId(null))}
             className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#F8E2A8]/50 bg-[#2A331C]/75 px-4 text-xs font-bold text-[#FFFDF7] shadow-md backdrop-blur-md hover:bg-[#2A331C]/95"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -524,7 +528,7 @@ export function JournalScreens({
               <button
                 key={entry.id}
                 type="button"
-                onClick={() => setSelectedId(entry.id)}
+                onClick={() => openEntry(entry)}
                 className="parchment-tile flex w-full flex-col justify-between rounded-[22px] p-4.5 text-left"
               >
                 <div>

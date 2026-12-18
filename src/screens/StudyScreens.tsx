@@ -1,3 +1,4 @@
+import { useScreenState } from '../hooks/useScreenState';
 import { useScreenScroll } from '../hooks/useScreenScroll';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -179,7 +180,7 @@ export function StudyScreens({
   onRequireSubscription: (message?: string) => void;
   onJournalSaved: () => void;
 }) {
-  const [phase, setPhase] = useState<StudyPhase>('hub');
+  const [phase, setPhase] = useScreenState<StudyPhase>('hub');
   useScreenScroll(phase);
   const [featuredVerse, setFeaturedVerse] = useState<ScriptureReference>(FEATURED_FALLBACK);
   const [featuredIdx, setFeaturedIdx] = useState(0);
@@ -190,6 +191,8 @@ export function StudyScreens({
   // Configuration state
   const [passageInput, setPassageInput] = useState('Psalm 23:1-3');
   const [passagePreview, setPassagePreview] = useState<ScriptureReference | null>(null);
+  const previewRequest = useRef(0);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [passageLookupError, setPassageLookupError] = useState<string | null>(null);
   const [prayerTopic, setPrayerTopic] = useState('Peace');
   const [livingTopic, setLivingTopic] = useState(LIVING_TOPICS[0]);
@@ -298,19 +301,21 @@ export function StudyScreens({
   );
 
   const handleLookupPreview = async (query: string) => {
+    const request = ++previewRequest.current;
     setPassageLookupError(null);
-    if (!query.trim()) {
-      setPassagePreview(null);
-      return;
-    }
+    setPassagePreview(null);
+    setPreviewLoading(Boolean(query.trim()));
+    if (!query.trim()) return;
     try {
       const res = await api.lookupScripture(query.trim());
-      setPassagePreview(res.passage);
+      if (request === previewRequest.current) setPassagePreview(res.passage);
     } catch {
-      setPassagePreview(null);
+      if (request !== previewRequest.current) return;
       setPassageLookupError(
         'That exact reference is not in the bundled quick-preview list, but you can still study it together.'
       );
+    } finally {
+      if (request === previewRequest.current) setPreviewLoading(false);
     }
   };
 
@@ -809,6 +814,11 @@ export function StudyScreens({
                   ))}
                 </div>
 
+                {previewLoading && (
+                  <div role="status" className="min-h-28 rounded-2xl bg-[#FFFDF7] p-4 text-sm text-[#5C4E38]">
+                    Loading passage...
+                  </div>
+                )}
                 {passagePreview && <ScriptureCard scripture={passagePreview} variant="parchment" compact />}
                 {passageLookupError && <p className="text-xs font-medium text-[#5C4E38]">{passageLookupError}</p>}
               </div>
