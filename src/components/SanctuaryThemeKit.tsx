@@ -169,7 +169,7 @@ export function TopBrandBar({
     <div className="relative z-20 flex min-h-11 items-center justify-between gap-1 px-1">
       <div className="min-w-[44px]">{leftSlot}</div>
       <div className="flex items-center gap-1.5 sm:gap-2.5">
-        <BrandMark size={28} />
+        <BrandMark size={32} />
         <span aria-hidden="true" className="h-5 w-px bg-[#F6EFDF]/55" />
         <span className="font-sans text-[clamp(15px,4.6vw,18px)] font-bold tracking-tight whitespace-nowrap text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]">
           Bible Voice

@@ -553,7 +553,7 @@ function AppContent() {
           fixedBackdrop={true}
         />
         <div className="parchment-sheet relative z-10 flex flex-col items-center gap-3 rounded-[28px] px-8 py-6 text-[#1D1810]">
-          <BrandMark size={40} />
+          <BrandMark size={56} />
           <p className="font-serif text-xl font-bold">Bible Voice</p>
           <p className="text-xs font-medium text-[#5C4E38]">Preparing your sanctuary...</p>
         </div>
