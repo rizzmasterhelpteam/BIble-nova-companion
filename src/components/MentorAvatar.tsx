@@ -88,7 +88,7 @@ export const MentorAvatar = memo(function MentorAvatar({
         }}
       />
 
-      {/* Single Unified Motion Layer: calm uniform-scale breathing & subtle grounded warmth */}
+      {/* Posture and breathing apply to both the head and torso. */}
       <div
         ref={rig.motionLayerRef}
         className="relative h-full w-full"
@@ -124,43 +124,51 @@ export const MentorAvatar = memo(function MentorAvatar({
           <div className="relative h-full w-full" style={currentCalStyle}>
             {rig.isCanonicalRigPose ? (
               <>
-                {/* Pixel-locked hand-illustrated 3/4 mentor frames (zero identity/angle/style shift!) */}
-                {VISEME_FRAMES.map((frame) => {
-                  const isInitial = rig.initialMouthFrame === frame;
-                  return (
+                <img
+                  src={SPEAKING_FRAME_PATHS.closed}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="mentor-torso pointer-events-none absolute inset-0 h-full w-full object-contain"
+                />
+                <div ref={rig.headRef} className="mentor-head absolute inset-0">
+                  {VISEME_FRAMES.map((frame) => {
+                    const isInitial = rig.initialMouthFrame === frame;
+                    return (
+                      <img
+                        key={frame}
+                        ref={(el) => rig.setMouthFrameRef(frame, el)}
+                        src={SPEAKING_FRAME_PATHS[frame]}
+                        alt={frame === 'closed' ? 'Bible Nova Voice mentor' : ''}
+                        aria-hidden={frame !== 'closed'}
+                        decoding="async"
+                        fetchPriority={frame === 'closed' || frame === 'mid' ? 'high' : 'auto'}
+                        referrerPolicy="no-referrer"
+                        draggable={false}
+                        className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+                        style={{
+                          opacity: isInitial ? 1 : 0,
+                          zIndex: isInitial ? 10 : 0,
+                        }}
+                      />
+                    );
+                  })}
+
+                  {/* Pixel-locked hand-illustrated eye-blink overlay (blinks smoothly during idle & speech!) */}
+                  {!reducedMotion && (
                     <img
-                      key={frame}
-                      ref={(el) => rig.setMouthFrameRef(frame, el)}
-                      src={SPEAKING_FRAME_PATHS[frame]}
-                      alt={frame === 'closed' ? 'Bible Nova Voice mentor' : ''}
-                      aria-hidden={frame !== 'closed'}
+                      ref={rig.blinkLayerRef}
+                      src={SPEAKING_BLINK_OVERLAY_PATH}
+                      alt=""
+                      aria-hidden="true"
                       decoding="async"
-                      fetchPriority={frame === 'closed' || frame === 'mid' ? 'high' : 'auto'}
                       referrerPolicy="no-referrer"
                       draggable={false}
-                      className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-                      style={{
-                        opacity: isInitial ? 1 : 0,
-                        zIndex: isInitial ? 10 : 0,
-                      }}
+                      className="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain"
+                      style={{ opacity: 0 }}
                     />
-                  );
-                })}
-
-                {/* Pixel-locked hand-illustrated eye-blink overlay (blinks smoothly during idle & speech!) */}
-                {!reducedMotion && (
-                  <img
-                    ref={rig.blinkLayerRef}
-                    src={SPEAKING_BLINK_OVERLAY_PATH}
-                    alt=""
-                    aria-hidden="true"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    draggable={false}
-                    className="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain"
-                    style={{ opacity: 0 }}
-                  />
-                )}
+                  )}
+                </div>
               </>
             ) : (
               <img

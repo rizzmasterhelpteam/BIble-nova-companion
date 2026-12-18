@@ -148,7 +148,6 @@ function AppContent() {
   useEffect(() => {
     const sprites = [
       '/assets/mentor/hero.webp?v=2',
-      '/assets/mentor/speaking_base.webp?v=5',
       '/assets/mentor/speaking_closed.webp?v=5',
       '/assets/mentor/speaking_mid.webp?v=5',
       '/assets/mentor/speaking_wide.webp?v=6',

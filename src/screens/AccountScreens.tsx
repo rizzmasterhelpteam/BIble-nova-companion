@@ -35,6 +35,7 @@ import {
   type SupportedVoiceName,
 } from '../../shared/types';
 import type { LegalDocType } from '../components/LegalModal';
+import { MentorCaptions } from '../components/MentorCaptions';
 import { MentorAvatar } from '../components/MentorAvatar';
 import {
   GoldFlourish,
@@ -193,6 +194,7 @@ export function AccountScreens({
   const [reportSent, setReportSent] = useState(false);
   const [previewAction, setPreviewAction] = useState<MentorAction>('teach');
   const [previewSpeaking, setPreviewSpeaking] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const getPreviewSpeechRms = useCallback(() => sampleDemoSpeechRms(performance.now()), []);
 
   useEffect(() => {
@@ -1037,30 +1039,38 @@ export function AccountScreens({
             </div>
 
             {/* Interactive Mentor Action Sheet Viewer */}
-            <details className="space-y-3 border-t border-[#DECFA8]">
+            <details
+              className="space-y-3 border-t border-[#DECFA8]"
+              onToggle={event => {
+                setPreviewOpen(event.currentTarget.open);
+                if (!event.currentTarget.open) setPreviewSpeaking(false);
+              }}
+            >
               <summary className="cursor-pointer py-3 font-serif text-lg font-bold">
                 Preview mentor animations
               </summary>
 
               <div className="flex flex-col items-center rounded-2xl border border-[#DFC996] bg-[#FAF0D8]/90 px-4 py-4">
-                <MentorAvatar
-                  action={previewAction}
-                  isSpeakingAudio={previewSpeaking}
-                  getAudioRms={previewSpeaking ? getPreviewSpeechRms : undefined}
-                  reducedMotion={user.preferences.reducedMotion}
-                  size="medium"
-                  className="preview-mentor"
-                />
+                {previewOpen && (
+                  <MentorAvatar
+                    action={previewAction}
+                    isSpeakingAudio={previewSpeaking}
+                    getAudioRms={previewSpeaking ? getPreviewSpeechRms : undefined}
+                    reducedMotion={user.preferences.reducedMotion}
+                    size="medium"
+                    className="preview-mentor"
+                  />
+                )}
                 <p className="mt-2 text-xs font-bold text-[#1D1810]">
                   {previewSpeaking
-                    ? '2. Speaking Base (Live Lip-Sync & Micro-Expressions)'
+                    ? 'Speaking preview'
                     : `${MENTOR_ACTION_CATALOG.find((a) => a.id === previewAction)?.num}. ${
                         MENTOR_ACTION_CATALOG.find((a) => a.id === previewAction)?.label
                       }`}
                 </p>
                 <p className="text-[11px] text-[#5C4E38]">
                   {previewSpeaking
-                    ? 'Previewing natural multi-viseme mouth shapes, blinking, and gentle conversational sway'
+                    ? 'Silent preview of expressions and captions.'
                     : MENTOR_ACTION_CATALOG.find((a) => a.id === previewAction)?.usage}
                 </p>
                 <button
@@ -1072,13 +1082,23 @@ export function AccountScreens({
                       return next;
                     });
                   }}
-                  className={`mt-3 inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-bold ${
+                  className={`mt-3 inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-bold ${
                     previewSpeaking ? 'btn-cream-outline' : 'btn-gold-gloss'
                   }`}
                 >
                   <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{previewSpeaking ? 'Stop talking preview' : 'Preview talking mouth'}</span>
+                  <span>{previewSpeaking ? 'Stop preview' : 'Preview speech & captions'}</span>
                 </button>
+                {previewSpeaking && (
+                  <div className="mt-3 w-full rounded-2xl bg-[#FFFDF7] px-3 pb-3">
+                    <MentorCaptions
+                      text="Peace be with you. What would you like to explore together today?"
+                      speaker="mentor"
+                      streaming={false}
+                      reducedMotion={user.preferences.reducedMotion}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

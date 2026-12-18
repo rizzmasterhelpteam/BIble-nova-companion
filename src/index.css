@@ -459,11 +459,11 @@ body::after {
   }
 
   .home-mentor {
-    width: min(85cqw, 82cqh, 360px);
+    width: min(91cqw, 89cqh, 392px);
   }
 
   .greeting-mentor {
-    width: min(62cqw, 78cqh, 320px);
+    width: min(66cqw, 80cqh, 320px);
     translate: -17cqw;
   }
 }
@@ -472,8 +472,23 @@ body::after {
   container-type: size;
 }
 
+/* Leave the caption and verse controls their intrinsic height. The portrait
+   takes the remainder and stays anchored at the bottom of the stage. */
+.session-content {
+  flex: 0 1 auto;
+  max-height: 65%;
+  min-height: min(168px, 42cqh);
+}
+
+.session-portrait {
+  container-type: size;
+  flex: 1 0 0;
+  width: 100%;
+  min-height: 0;
+}
+
 .session-mentor {
-  width: min(92cqw, 48cqh, 350px);
+  width: min(98cqw, 82cqh, 396px);
 }
 
 @media (width < 40rem) {
@@ -499,7 +514,7 @@ body::after {
   }
 
   .preview-mentor {
-    width: min(64vw, 235px);
+    width: min(68vw, 250px);
   }
 }
 
@@ -509,9 +524,14 @@ body::after {
   }
 }
 
-@media (height < 500px) and (orientation: portrait), (height < 320px) {
+@media (height < 460px) and (orientation: portrait), (height < 320px) {
   .session-portrait {
     display: none;
+  }
+
+  .session-content {
+    max-height: 100%;
+    min-height: 0;
   }
 }
 
@@ -538,12 +558,15 @@ body::after {
     flex-direction: row;
   }
 
-  .session-mentor {
-    width: min(32cqw, 80cqh);
+  .session-content {
+    flex: 1;
+    min-height: 0;
+    max-height: 100%;
   }
 
   .session-portrait {
-    align-self: flex-end;
+    flex: 0 0 32%;
+    height: 100%;
   }
 
   .live-session > footer {
@@ -558,5 +581,69 @@ body::after {
 
   .app-shell:has(> header) > .app-content {
     padding-top: calc(var(--safe-top) + 8px);
+  }
+}
+
+/* Both layers use the same 480 by 580 frame. Overlap just the neck under
+   the beard so the head can turn without moving the collar or belt. */
+.mentor-torso {
+  clip-path: polygon(0 46.55%, 43.5% 46.55%, 43.5% 44%, 60% 44%, 60% 46.55%, 100% 46.55%, 100% 100%, 0 100%);
+}
+
+.mentor-head {
+  clip-path: polygon(0 0, 100% 0, 100% 46%, 60% 46%, 59% 49%, 44% 49%, 43% 46%, 0 46%);
+  transform-origin: 52% 46%;
+}
+
+.home-mentor, .session-mentor {
+  filter: drop-shadow(0 5px 7px rgb(31 20 4 / 28%));
+}
+
+.session-portrait::before {
+  content: "";
+  position: absolute;
+  inset: 0 -8%;
+  background: radial-gradient(ellipse at 50% 56%, #fff6c980, #ffda8726 50%, transparent 71%);
+  pointer-events: none;
+}
+
+.caption-text {
+  max-height: 4.5em;
+  font: 500 1.0625rem/1.5 var(--font-sans);
+  color: #211b12;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+
+.caption-text[data-large="true"] {
+  font-size: 1.25rem;
+}
+
+.caption-text .current-phrase {
+  color: inherit;
+  background: #f9df96;
+  border-radius: 4px;
+  box-decoration-break: clone;
+}
+
+@container (height < 490px) {
+  .caption-text {
+    max-height: 3em;
+  }
+}
+
+@media (width < 64rem) {
+  .study-session-mentor {
+    width: min(58vw, 25dvh, 224px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-mentor {
+    transition: width 300ms ease-out, translate 300ms ease-out;
+  }
+
+  .reduced-motion .home-mentor {
+    transition: none;
   }
 }

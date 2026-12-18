@@ -18,7 +18,7 @@ export {
 
 export const MENTOR_SPRITE_PATHS: Record<MentorAction, string> = {
   hero: '/assets/mentor/hero.webp?v=2',
-  speaking_base: '/assets/mentor/speaking_base.webp?v=5',
+  speaking_base: '/assets/mentor/speaking_closed.webp?v=5',
   thoughtful: '/assets/mentor/thoughtful.webp?v=2',
   compassionate: '/assets/mentor/compassionate.webp?v=2',
   teach: '/assets/mentor/action_teach.webp?v=2',
@@ -82,10 +82,11 @@ export interface RiggedStageState {
   previousAction: MentorAction | null;
   previousSprite: string | null;
   swapNonce: number;
-  /** True when rendering the canonical 3/4 rig (`hero` or `speaking_base`) with pixel-locked mouth & blink frames */
+  /** Only the front-facing pose has registered mouth and eye artwork. */
   isCanonicalRigPose: boolean;
   /** Initial mouth frame for first paint before rAF takes over */
   initialMouthFrame: SpeakingMouthFrame;
+  headRef: React.RefObject<HTMLDivElement | null>;
   motionLayerRef: React.RefObject<HTMLDivElement | null>;
   auraRef: React.RefObject<HTMLDivElement | null>;
   blinkLayerRef: React.RefObject<HTMLImageElement | null>;
@@ -117,7 +118,7 @@ export function useRiggedStage(params: {
     return () => window.clearTimeout(timer);
   }, [isSpeakingAudio]);
 
-  // When speaking, always use the canonical 3/4 speaking rig (identical character to `hero`)
+  // Only the front view has hand-drawn speech frames.
   const desiredAction: MentorAction =
     isSpeakingAudio || holdSpeakingPose ? 'speaking_base' : action;
   const desiredSprite = MENTOR_SPRITE_PATHS[desiredAction] || MENTOR_SPRITE_PATHS.hero;
@@ -136,6 +137,7 @@ export function useRiggedStage(params: {
     swapNonce: 0,
   });
 
+  const headRef = useRef<HTMLDivElement | null>(null);
   const motionLayerRef = useRef<HTMLDivElement | null>(null);
   const auraRef = useRef<HTMLDivElement | null>(null);
   const blinkLayerRef = useRef<HTMLImageElement | null>(null);
@@ -177,7 +179,7 @@ export function useRiggedStage(params: {
     }
   }, []);
 
-  // Decoded-sprite buffered opacity crossfade (skip crossfade between hero <-> speaking_base since body is 100% pixel-identical!)
+  // Keep the previous pose visible until the next sprite is ready.
   useEffect(() => {
     if (desiredSprite === stage.displayedSprite && desiredAction === stage.displayedAction) {
       return;
@@ -237,16 +239,18 @@ export function useRiggedStage(params: {
 
   // Unified zero-re-render physics loop: direct-DOM calm uniform breathing + hand-drawn viseme & blink updates
   useEffect(() => {
-    const prefersReduced =
-      reducedMotion ||
-      (typeof window !== 'undefined' &&
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     lastAppliedFaceRef.current = { mouthFrame: null, blinkStr: '', auraStr: '' };
 
     let rafId = 0;
-
+    let lastFrame = -Infinity;
     const tick = (now: number) => {
+      rafId = requestAnimationFrame(tick);
+      // Idle motion only needs 30 fps.
+      if (now - lastFrame < (isSpeakingAudio ? 15 : 32)) return;
+      lastFrame = now;
+      const prefersReduced = reducedMotion || motionPreference.matches;
       const rawRms = isSpeakingAudio && getAudioRms ? getAudioRms() : 0;
       const { face, motion } = stepRigPhysics(physicsRef.current, {
         nowMs: now,
@@ -266,6 +270,12 @@ export function useRiggedStage(params: {
         if (el.style.transform !== nextTransform) {
           el.style.transform = nextTransform;
         }
+      }
+
+      if (headRef.current) {
+        headRef.current.style.transform = prefersReduced
+          ? 'none'
+          : `translateY(${motion.headDropPercent.toFixed(3)}%) rotate(${motion.headTiltDeg.toFixed(2)}deg)`;
       }
 
       // Direct-DOM hand-drawn mouth viseme frame switching (zero React re-renders; strictly closed when silent)
@@ -309,12 +319,18 @@ export function useRiggedStage(params: {
           lastAppliedFaceRef.current.auraStr = auraStr;
         }
       }
-
-      rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    // Pause the frame loop when the portrait scrolls out of view.
+    const observer = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(rafId);
+      if (entry.isIntersecting) rafId = requestAnimationFrame(tick);
+    });
+    if (motionLayerRef.current) observer.observe(motionLayerRef.current);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(rafId);
+    };
   }, [getAudioRms, isSpeakingAudio, reducedMotion]);
 
   const isCanonicalRigPose = stage.displayedAction === 'speaking_base';
@@ -329,6 +345,7 @@ export function useRiggedStage(params: {
     isCanonicalRigPose,
     initialMouthFrame,
     motionLayerRef,
+    headRef,
     auraRef,
     blinkLayerRef,
     setMouthFrameRef,

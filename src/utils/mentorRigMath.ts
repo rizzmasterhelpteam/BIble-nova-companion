@@ -2,7 +2,7 @@ import { smoothAudioLevel, type AudioSmootherState, type MentorAction } from '..
 
 /**
  * Pure, frame-rate-independent 2D studio sprite lip-sync & calm posture engine
- * for the Bible Nova Voice mentor (pixel-locked to canonical 3/4 `hero.webp`).
+ * for the Bible Nova Voice mentor.
  *
  * Key invariants:
  * - Hand-drawn 4-frame viseme lip-sync (`closed` | `mid` | `wide` | `round`) with minimum
@@ -54,6 +54,8 @@ export const IDLE_FACE_STATE: FacialRigState = {
 };
 
 export interface RigMotionSample {
+  headTiltDeg: number;
+  headDropPercent: number;
   translateX: number;
   translateY: number;
   rotateDeg: number;
@@ -74,6 +76,10 @@ export interface RigPhysicsState {
   lastMouthSwapAt: number;
   auraOpacity: number;
   speakBlend: number;
+  headTilt: number;
+  headDrop: number;
+  lastNodAt: number;
+  lastVoicedAt: number;
   // Blink scheduler
   nextBlinkAt: number;
   blinkPhase: 0 | 1;
@@ -93,6 +99,10 @@ export function createInitialRigPhysics(nowMs: number): RigPhysicsState {
     lastMouthSwapAt: nowMs - 200,
     auraOpacity: 0,
     speakBlend: 0,
+    headTilt: 0,
+    headDrop: 0,
+    lastNodAt: -Infinity,
+    lastVoicedAt: -Infinity,
     nextBlinkAt: nowMs + 2200,
     blinkPhase: 0,
     isDoubleBlink: false,
@@ -139,12 +149,19 @@ export function stepRigPhysics(state: RigPhysicsState, input: StepRigInput): Ste
   const effectiveRms = isSpeakingAudio ? rawRms : 0;
   state.smoother = smoothAudioLevel(effectiveRms, state.smoother, {
     noiseFloor: 0.013,
-    attack: 0.52,
-    release: 0.24,
-    silenceHoldFrames: 8,
+    attack: 1 - Math.exp(-dtMs / 22),
+    release: 1 - Math.exp(-dtMs / 48),
+    silenceHoldFrames: Math.ceil(90 / dtMs),
   });
 
-  const audioDrivingMouth = Boolean(isSpeakingAudio && state.smoother.speaking);
+  // A phrase onset, rather than each loud syllable, cues a small nod.
+  if (effectiveRms > 0.018) {
+    if (nowMs - state.lastVoicedAt > 280 && nowMs - state.lastNodAt > 1450) {
+      state.lastNodAt = nowMs;
+    }
+    state.lastVoicedAt = nowMs;
+  }
+  const audioDrivingMouth = isSpeakingAudio && state.smoother.speaking && nowMs - state.lastVoicedAt < 90;
   const targetSpeakBlend = isSpeakingAudio ? (audioDrivingMouth ? 1 : 0.4) : 0;
   state.speakBlend = expLerp(state.speakBlend, targetSpeakBlend, 5.0, dtSec);
 
@@ -180,7 +197,7 @@ export function stepRigPhysics(state: RigPhysicsState, input: StepRigInput): Ste
 
   // Enforce clean 2D animation viseme cadence (avoid jittery 1-frame flickers, close promptly on silence)
   if (!audioDrivingMouth) {
-    if (state.mouthFrame !== 'closed' && state.mouthOpen < 0.04) {
+    if (state.mouthFrame !== 'closed') {
       state.mouthFrame = 'closed';
       state.lastMouthSwapAt = nowMs;
     }
@@ -238,8 +255,8 @@ export function stepRigPhysics(state: RigPhysicsState, input: StepRigInput): Ste
     const breathSpeed = isCalmPray ? 0.0009 : 0.00112;
     const breathWave = (1 - Math.cos(nowMs * breathSpeed)) * 0.5;
 
-    const idleTy = -breathWave * (isCalmPray ? 0.9 : 1.35);
-    const idleScale = 1 + breathWave * (isCalmPray ? 0.0018 : 0.0028);
+    const idleTy = -breathWave * (isCalmPray ? 1.1 : 1.9);
+    const idleScale = 1 + breathWave * (isCalmPray ? 0.003 : 0.005);
     const idleTx = Math.sin(nowMs * 0.00052) * 0.35;
     const idleRot = Math.sin(nowMs * 0.00065) * 0.18;
 
@@ -261,7 +278,15 @@ export function stepRigPhysics(state: RigPhysicsState, input: StepRigInput): Ste
   state.rot = expLerp(state.rot, targetRot, 5.0, dtSec);
   state.scale = expLerp(state.scale, targetScale, 6.0, dtSec);
 
-  const isActivelySpeaking = audioDrivingMouth || state.mouthFrame !== 'closed';
+  // Front-view art has a separate neck pivot. Keep offsets proportional to
+  // the sprite so the head stays joined at every viewport size.
+  const nodT = Math.min(1, (nowMs - state.lastNodAt) / 600);
+  const nod = Math.sin(Math.PI * nodT) ** 2;
+  const tilt = 1.05 * Math.sin(nowMs * 0.0012) + 0.55 * Math.sin(nowMs * 0.0021);
+  const drop = 0.18 * Math.sin(nowMs * 0.0016) + 0.73 * nod;
+  state.headTilt = prefersReduced ? 0 : expLerp(state.headTilt, tilt, 5, dtSec);
+  state.headDrop = prefersReduced ? 0 : expLerp(state.headDrop, drop, 13, dtSec);
+  const isActivelySpeaking = audioDrivingMouth;
 
   return {
     face: {
@@ -272,6 +297,8 @@ export function stepRigPhysics(state: RigPhysicsState, input: StepRigInput): Ste
       isActivelySpeaking,
     },
     motion: {
+      headTiltDeg: state.headTilt,
+      headDropPercent: state.headDrop,
       translateX: state.tx,
       translateY: state.ty,
       rotateDeg: state.rot,

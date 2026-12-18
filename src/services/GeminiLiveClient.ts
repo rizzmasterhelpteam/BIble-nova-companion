@@ -87,6 +87,7 @@ export class GeminiLiveClient {
 
   async connect(target: LiveTokenResponse | string, startMicrophone: boolean): Promise<void> {
     this.disposed = false;
+    this.player.finishStreamTurn();
     this.outputTranscriptBuffer = '';
     this.resumptionHandle = null;
 
@@ -237,12 +238,14 @@ export class GeminiLiveClient {
     }
 
     if (content?.interrupted) {
+      this.player.finishStreamTurn();
       this.outputTranscriptBuffer = '';
       this.player.interrupt();
       this.callbacks.onInterrupted();
     }
 
     if (content?.turnComplete) {
+      this.player.finishStreamTurn();
       this.outputTranscriptBuffer = '';
       this.callbacks.onTurnComplete();
     }
@@ -382,10 +385,12 @@ export class GeminiLiveClient {
             }
             break;
           case 'interrupted':
+            this.player.finishStreamTurn();
             this.player.interrupt();
             this.callbacks.onInterrupted();
             break;
           case 'turn_complete':
+            this.player.finishStreamTurn();
             this.callbacks.onTurnComplete();
             break;
           case 'session_ended':

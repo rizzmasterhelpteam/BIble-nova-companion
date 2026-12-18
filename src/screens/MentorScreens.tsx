@@ -37,6 +37,8 @@ import {
 } from '../../shared/types';
 import { AudioWaveform } from '../components/AudioWaveform';
 import { BiblicalEnvironment } from '../components/BiblicalEnvironment';
+import { MentorCaptions } from '../components/MentorCaptions';
+import { appendTranscript } from '../utils/mentorCaptions';
 import { MentorAvatar } from '../components/MentorAvatar';
 import {
   GoldFlourish,
@@ -135,7 +137,12 @@ export function MentorScreens({
   const [status, setStatus] = useState<TalkConnectionStatus>('Ready to talk');
   const [secondsLeft, setSecondsLeft] = useState<number>(SESSION_DURATION_SECONDS);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
-  const [liveCaption, setLiveCaption] = useState<string>('');
+  const [streamedId, setStreamedId] = useState<string | null>(null);
+  const currentMessage = messages.at(-1);
+  const streaming = currentMessage?.id === streamedId;
+  const liveCaption = currentMessage && (streaming || currentMessage.role === 'mentor')
+    ? currentMessage.text.trim()
+    : '';
   const [captionsEnabled, setCaptionsEnabled] = useState<boolean>(user.preferences.liveCaptions);
   const [activeScriptures, setActiveScriptures] = useState<ScriptureReference[]>([]);
   const [scriptureExpanded, setScriptureExpanded] = useState(false);
@@ -144,7 +151,7 @@ export function MentorScreens({
   const [isSpeakingAudio, setIsSpeakingAudio] = useState(false);
   const [micMuted, setMicMuted] = useState(false);
   const [micCapturing, setMicCapturing] = useState(false);
-  const [speakerMuted, setSpeakerMuted] = useState(false);
+  const [speakerMuted, setSpeakerMuted] = useState(!user.preferences.spokenReplies);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('');
@@ -166,23 +173,31 @@ export function MentorScreens({
   const playerRef = useRef<MentorAudioPlayer | null>(null);
   const liveClientRef = useRef<GeminiLiveClient | null>(null);
   const ambientRef = useRef<AmbientSanctuaryAudio | null>(null);
-  const captionScrollRef = useRef<HTMLDivElement | null>(null);
-  const prevCaptionRef = useRef<string>('');
+  const transcriptRef = useRef<ConversationMessage | null>(null);
 
-  useEffect(() => {
-    const el = captionScrollRef.current;
-    if (el && liveCaption) {
-      const prev = prevCaptionRef.current;
-      // Follow bottom during incremental live streaming; start at top for fresh turn replies
-      const isStreamingAppend = prev.length > 0 && liveCaption.startsWith(prev) && liveCaption.length > prev.length;
-      el.scrollTop = isStreamingAppend ? el.scrollHeight : 0;
-    }
-    prevCaptionRef.current = liveCaption;
-  }, [liveCaption]);
-
-  useEffect(() => {
+  const beginTurn = () => {
+    transcriptRef.current = null;
+    setStreamedId(null);
     setScriptureExpanded(false);
-  }, [activeScriptures]);
+    setActiveScriptures([]);
+    setReflectionHint('');
+    setTtsRetryText(null);
+  };
+
+  const receiveTranscript = (role: ConversationMessage['role'], chunk: string, action?: MentorAction) => {
+    if (role === 'user' && transcriptRef.current?.role !== 'user') beginTurn();
+    const message = appendTranscript(transcriptRef.current, role, chunk, action);
+    transcriptRef.current = message;
+    setStreamedId(message.id);
+    setMessages(prev => prev.at(-1)?.id === message.id
+      ? [...prev.slice(0, -1), message]
+      : [...prev, message]);
+  };
+
+  const sessionContentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    sessionContentRef.current?.scrollTo(0, 0);
+  }, [currentMessage?.id, captionsEnabled]);
   const recorderRef = useRef<TurnAudioRecorder | null>(null);
   const micEnergyRef = useRef<number>(0);
   const messagesRef = useRef<ConversationMessage[]>([]);
@@ -286,7 +301,7 @@ export function MentorScreens({
     const handleVisibility = () => {
       if (document.hidden && phaseRef.current === 'active') {
         liveClientRef.current?.stopMicrophone();
-        playerRef.current?.interrupt();
+        playerRef.current?.stopReply();
         setMicCapturing(false);
       }
     };
@@ -389,14 +404,11 @@ export function MentorScreens({
     setInputMode(mode);
     setSecondsLeft(SESSION_DURATION_SECONDS);
     setMessages([]);
-    setLiveCaption('');
-    setActiveScriptures([]);
-    setReflectionHint('');
+    beginTurn();
     setSessionError(null);
-    setTtsRetryText(null);
     setMicMuted(false);
-    setSpeakerMuted(false);
-    playerRef.current?.setMuted(false);
+    setSpeakerMuted(!user.preferences.spokenReplies);
+    playerRef.current?.setMuted(!user.preferences.spokenReplies);
     setMentorAction('speaking_base');
 
     if (mode === 'keyboard') {
@@ -417,47 +429,12 @@ export function MentorScreens({
           setStatus(client.isMicActive() ? 'Listening...' : 'Ready to talk');
         },
         onInputTranscript: (chunk) => {
-          setMessages((prev) => {
-            const last = prev[prev.length - 1];
-            if (last && last.role === 'user' && Date.now() - Date.parse(last.timestamp) < 5000) {
-              return [
-                ...prev.slice(0, -1),
-                { ...last, text: `${last.text} ${chunk}`.trim() },
-              ];
-            }
-            return [
-              ...prev,
-              {
-                id: `u_${Date.now()}`,
-                role: 'user',
-                text: chunk.trim(),
-                timestamp: new Date().toISOString(),
-              },
-            ];
-          });
+          receiveTranscript('user', chunk);
+          if (client.isMicActive()) setMentorAction('lean_in');
         },
         onOutputTranscript: (chunk, action) => {
-          setLiveCaption((prev) => `${prev}${chunk}`.trim());
+          receiveTranscript('mentor', chunk, action);
           if (action) setMentorAction(action);
-          setMessages((prev) => {
-            const last = prev[prev.length - 1];
-            if (last && last.role === 'mentor' && Date.now() - Date.parse(last.timestamp) < 6000) {
-              return [
-                ...prev.slice(0, -1),
-                { ...last, text: `${last.text}${chunk}`, mentorAction: action || last.mentorAction },
-              ];
-            }
-            return [
-              ...prev,
-              {
-                id: `m_${Date.now()}`,
-                role: 'mentor',
-                text: chunk,
-                timestamp: new Date().toISOString(),
-                mentorAction: action,
-              },
-            ];
-          });
         },
         onScripture: (refs) => {
           setActiveScriptures((prev) => {
@@ -471,11 +448,14 @@ export function MentorScreens({
           });
         },
         onTurnComplete: () => {
+          transcriptRef.current = null;
           if (!player.isPlaying()) {
             setStatus(client.isMicActive() ? 'Listening...' : 'Ready to talk');
           }
         },
         onInterrupted: () => {
+          // An input delta may already have arrived for the interrupting user.
+          if (transcriptRef.current?.role === 'mentor') transcriptRef.current = null;
           setStatus(client.isMicActive() ? 'Listening...' : 'Ready to talk');
         },
         onMicStateChange: (capturing) => {
@@ -534,8 +514,8 @@ export function MentorScreens({
     if (!trimmed || sendingTurn) return;
 
     setTextDraft('');
+    beginTurn();
     setSessionError(null);
-    setTtsRetryText(null);
     playerRef.current?.interrupt();
 
     const userMsg: ConversationMessage = {
@@ -550,7 +530,7 @@ export function MentorScreens({
     // If live WebSocket is active, forward text into the same live session preserving context
     if (liveConnectedRef.current && liveClientRef.current?.sendTextTurn(trimmed)) {
       setStatus('Reflecting...');
-      setLiveCaption('');
+      setMentorAction('thoughtful');
       return;
     }
 
@@ -562,7 +542,7 @@ export function MentorScreens({
       const turn = await api.mentorTurn({
         message: trimmed,
         history: messagesRef.current,
-        includeAudio: user.preferences.spokenReplies && !speakerMuted,
+        includeAudio: !speakerMuted,
       });
 
       const mentorMsg: ConversationMessage = {
@@ -574,7 +554,6 @@ export function MentorScreens({
         mentorAction: turn.mentorAction,
       };
       setMessages((prev) => [...prev, mentorMsg]);
-      setLiveCaption(turn.caption);
       setReflectionHint(turn.reflectionQuestion);
       setMentorAction(
         selectMentorActionForTurn({
@@ -587,11 +566,11 @@ export function MentorScreens({
         setActiveScriptures(turnRefs);
       }
 
-      if (turn.audioBase64 && !speakerMuted) {
+      if (turn.audioBase64 && !playerRef.current?.isMuted()) {
         await playerRef.current?.playWavBase64(turn.audioBase64, turn.audioMimeType || 'audio/wav');
       } else {
         setStatus('Ready to talk');
-        if (turn.ttsError && user.preferences.spokenReplies && !speakerMuted) {
+        if (turn.ttsError && !speakerMuted) {
           setTtsRetryText(turn.spokenReply);
         }
       }
@@ -700,7 +679,7 @@ export function MentorScreens({
   };
 
   const handleStopReply = () => {
-    playerRef.current?.interrupt();
+    playerRef.current?.stopReply();
     setStatus(liveClientRef.current?.isMicActive() ? 'Listening...' : 'Ready to talk');
   };
 
@@ -753,6 +732,7 @@ export function MentorScreens({
     return micCapturing ? micEnergyRef.current : 0;
   }, [micCapturing, recordingFallback]);
 
+  const getReplyProgress = useCallback(() => playerRef.current?.getReplyProgress() ?? null, []);
   const getMentorRms = useCallback(() => playerRef.current?.getRmsEnergy() || 0, []);
 
   const firstName = user.name.trim().split(/\s+/)[0] || 'friend';
@@ -1077,7 +1057,7 @@ export function MentorScreens({
         {/* Center Stage — Intact live caption card first + expandable Scripture + viewport-aware mentor stage */}
         <main className="relative z-20 flex min-h-0 flex-1 flex-col items-center overflow-hidden px-4 pt-2 pb-0 sm:px-6">
           <div className="session-stage flex h-full min-h-0 w-full max-w-2xl flex-col items-center gap-1">
-            <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col items-center justify-start gap-2 overflow-y-auto px-1 pt-0.5 pb-1">
+            <div ref={sessionContentRef} className="session-content flex min-w-0 w-full flex-col items-center justify-start gap-2 overflow-y-auto px-1 pt-0.5 pb-1">
               {sessionError && (
                 <div
                   role="alert"
@@ -1098,24 +1078,24 @@ export function MentorScreens({
                 </div>
               )}
 
-              {captionsEnabled && liveCaption && (
-                <div className="parchment-sheet flex w-full max-w-xl shrink-0 flex-col rounded-[22px] px-5 py-3 text-center">
-                  <div
-                    ref={captionScrollRef}
-                    className="max-h-[min(132px,20dvh)] overflow-y-auto overscroll-contain px-1"
-                  >
-                    <p className="font-serif text-[15px] font-medium leading-relaxed text-[#1D1810] sm:text-base">
-                      {liveCaption}
-                    </p>
-                  </div>
+              {captionsEnabled && liveCaption && currentMessage && (
+                <div className="parchment-sheet flex w-full max-w-xl shrink-0 flex-col rounded-[22px] px-4 pb-3">
+                  <MentorCaptions
+                    key={currentMessage.id}
+                    text={liveCaption}
+                    speaker={currentMessage.role}
+                    streaming={streaming}
+                    getProgress={isSpeakingAudio && !speakerMuted ? getReplyProgress : undefined}
+                    reducedMotion={user.preferences.reducedMotion}
+                  />
                   {(activeScriptures.length > 0 || ttsRetryText) && (
-                    <div className="mt-2 flex flex-wrap items-center justify-center gap-2 border-t border-[#E6D6AE]/80 pt-2">
+                    <div className="mt-1 flex flex-wrap items-center justify-center gap-1 border-t border-[#E6D6AE]/80 pt-1">
                       {activeScriptures.length > 0 && (
                         <button
                           type="button"
                           onClick={() => setScriptureExpanded((v) => !v)}
                           aria-expanded={scriptureExpanded}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AE68]/70 bg-[#FAF0D8] px-3 py-1 text-xs font-bold text-[#5E4114] transition-colors hover:bg-[#F3E2BA]"
+                          className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#D4AE68]/70 bg-[#FAF0D8] px-3 py-1 text-xs font-bold text-[#5E4114] transition-colors hover:bg-[#F3E2BA]"
                         >
                           <BookOpen className="h-3.5 w-3.5 text-[#B4740E]" aria-hidden="true" />
                           <span>{activeScriptures[0].reference}</span>
@@ -1147,6 +1127,16 @@ export function MentorScreens({
                 </div>
               )}
 
+              {!captionsEnabled && currentMessage?.role === 'mentor' && (
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(true)}
+                  className="btn-cream-outline min-h-11 shrink-0 rounded-full px-4 text-sm font-bold"
+                >
+                  Read reply
+                </button>
+              )}
+
               {reflectionHint && (!captionsEnabled || !liveCaption) && (
                 <p className="max-w-lg shrink-0 rounded-full border border-[#D99216]/60 bg-[#FFF8E4]/92 px-4 py-1.5 text-center text-xs font-semibold text-[#4A3614] shadow-sm">
                   Reflection: {reflectionHint}
@@ -1174,11 +1164,11 @@ export function MentorScreens({
               )}
             </div>
 
-            <div className="session-portrait flex shrink-0 items-end justify-center">
+            <div className="session-portrait relative flex items-end justify-center">
               <MentorAvatar
-                action={mentorAction}
+                action={mentorAction === 'lean_in' && !micCapturing ? 'speaking_base' : mentorAction}
                 getAudioRms={getMentorRms}
-                isSpeakingAudio={isSpeakingAudio}
+                isSpeakingAudio={isSpeakingAudio && !speakerMuted}
                 reducedMotion={user.preferences.reducedMotion}
                 size="stage"
                 className="session-mentor"

@@ -120,6 +120,32 @@ describe('Mentor Rig Physics, Hand-Drawn Sprite Visemes & Calm Studio Motion', (
     }
   });
 
+  it('nods on a phrase onset and releases the mouth on interruption at different refresh rates', () => {
+    for (const fps of [30, 60, 120]) {
+      const state = createInitialRigPhysics(0);
+      let peak = 0;
+      for (let frame = 0; frame < fps; frame++) {
+        const { motion } = stepRigPhysics(state, {
+          nowMs: frame * 1000 / fps, rawRms: 0.21, isSpeakingAudio: true,
+          displayedAction: 'speaking_base', prefersReduced: false,
+        });
+        peak = Math.max(peak, motion.headDropPercent);
+        assert.ok(Math.abs(motion.headTiltDeg) <= 1.61);
+        assert.ok(motion.headDropPercent < 1);
+      }
+      assert.ok(peak > 0.55);
+      assert.equal(state.lastNodAt, 0);
+      const stopped = stepRigPhysics(state, {
+        nowMs: 1000, rawRms: 0.21, isSpeakingAudio: false,
+        displayedAction: 'speaking_base', prefersReduced: true,
+      });
+      assert.equal(stopped.face.mouthFrame, 'closed');
+      assert.equal(stopped.face.isActivelySpeaking, false);
+      assert.equal(stopped.motion.headTiltDeg, 0);
+      assert.equal(stopped.motion.headDropPercent, 0);
+    }
+  });
+
   it('keeps hero and speaking_base identically calibrated at 1:1 scale with zero offset', () => {
     assert.deepEqual(POSE_STAGE_CALIBRATION.hero, { scale: 1, offsetY: 0, restTiltDeg: 0 });
     assert.deepEqual(POSE_STAGE_CALIBRATION.speaking_base, {

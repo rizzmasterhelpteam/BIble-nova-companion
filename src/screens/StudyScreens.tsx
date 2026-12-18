@@ -1081,9 +1081,10 @@ export function StudyScreens({
                 <MentorAvatar
                   action={mentorAction}
                   getAudioRms={getMentorRms}
-                  isSpeakingAudio={isSpeakingAudio}
+                  isSpeakingAudio={isSpeakingAudio && !speakerMuted}
                   reducedMotion={user.preferences.reducedMotion}
                   size="medium"
+                  className="study-session-mentor"
                 />
               </div>
               {isSpeakingAudio && (

@@ -5,6 +5,9 @@ export class MentorAudioPlayer {
   private timeDomainData: Float32Array<ArrayBuffer> | null = null;
   private activeSources = new Set<AudioBufferSourceNode>();
   private nextStartTime = 0;
+  private decodeGeneration = 0;
+  private streamState: 'idle' | 'playing' | 'stopped' = 'idle';
+  private replyStartTime: number | null = null;
   private muted = false;
   private volume = 0.9;
   private playingCount = 0;
@@ -59,6 +62,7 @@ export class MentorAudioPlayer {
 
   async playWavBase64(base64: string, _mimeType = 'audio/wav'): Promise<void> {
     this.interrupt();
+    const generation = this.decodeGeneration;
     const ctx = this.ensureContext();
     const binary = atob(base64);
     const bytes = new Uint8Array(binary.length);
@@ -66,10 +70,23 @@ export class MentorAudioPlayer {
       bytes[i] = binary.charCodeAt(i);
     }
     const audioBuffer = await ctx.decodeAudioData(bytes.buffer.slice(0));
-    this.scheduleBuffer(ctx, audioBuffer, false);
+    if (generation === this.decodeGeneration) this.scheduleBuffer(ctx, audioBuffer, false);
+  }
+
+  // An interrupt clears audio already queued on the device. Also ignore
+  // packets still in flight for this reply, until the server ends the turn.
+  stopReply(): void {
+    if (this.streamState === 'playing') this.streamState = 'stopped';
+    this.interrupt();
+  }
+
+  finishStreamTurn(): void {
+    this.streamState = 'idle';
   }
 
   enqueuePcm24kBase64(base64: string): void {
+    if (this.streamState === 'stopped') return;
+    this.streamState = 'playing';
     const ctx = this.ensureContext();
     const binary = atob(base64);
     const byteLen = binary.length;
@@ -98,6 +115,7 @@ export class MentorAudioPlayer {
     const now = ctx.currentTime;
     const startAt = streamMode ? Math.max(now + 0.015, this.nextStartTime) : now + 0.01;
     this.nextStartTime = startAt + buffer.duration;
+    this.replyStartTime = streamMode ? null : startAt;
 
     this.activeSources.add(source);
     this.playingCount++;
@@ -117,7 +135,18 @@ export class MentorAudioPlayer {
     source.start(startAt);
   }
 
+  // Only complete audio files have a known duration. Live PCM follows the
+  // incoming transcript instead of guessing when the reply will end.
+  getReplyProgress(): number | null {
+    if (!this.audioCtx || !this.isPlaying() || this.replyStartTime === null) return null;
+    const duration = this.nextStartTime - this.replyStartTime;
+    if (duration <= 0) return null;
+    return Math.max(0, Math.min(1, (this.audioCtx.currentTime - this.replyStartTime) / duration));
+  }
+
   interrupt(): void {
+    this.decodeGeneration++;
+    this.replyStartTime = null;
     for (const src of this.activeSources) {
       try {
         src.onended = null;
@@ -137,7 +166,7 @@ export class MentorAudioPlayer {
 
   getRmsEnergy(): number {
     // Strictly zero when muted, idle, or interrupted — never animate lip-sync on silence
-    if (this.muted || this.playingCount === 0 || !this.analyser || !this.timeDomainData) {
+    if (this.muted || this.volume === 0 || this.playingCount === 0 || !this.analyser || !this.timeDomainData) {
       return 0;
     }
     this.analyser.getFloatTimeDomainData(this.timeDomainData);
@@ -150,6 +179,7 @@ export class MentorAudioPlayer {
   }
 
   dispose(): void {
+    this.finishStreamTurn();
     this.interrupt();
     if (this.audioCtx && this.audioCtx.state !== 'closed') {
       void this.audioCtx.close();
