@@ -32,6 +32,7 @@ export function toPublicUser(user: StoredUser, nowMs: number = Date.now()): Publ
     name: user.name,
     email: user.email,
     emailVerified: user.emailVerified,
+    hasPassword: user.hasPassword ?? Boolean(user.passwordHash),
     createdAt: user.createdAt,
     onboarding: {
       ...user.onboarding,
@@ -224,7 +225,15 @@ export class AuthService {
           if (sub) {
             const existing = await this.repo.findUserById(sub);
             if (existing && existing.emailVerified) {
-              return existing;
+              const claimsMeta = claimsData?.claims?.app_metadata as
+                | { provider?: string; providers?: string[] }
+                | undefined;
+              const providers = Array.isArray(claimsMeta?.providers) ? claimsMeta.providers : [];
+              const hasPassword =
+                providers.length > 0
+                  ? providers.includes('email')
+                  : claimsMeta?.provider !== 'google';
+              return { ...existing, hasPassword };
             }
           }
         } catch {

@@ -1,5 +1,6 @@
 import { Component, useCallback, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -31,6 +32,7 @@ import {
 } from './screens/PublicPages';
 import { StudyScreens } from './screens/StudyScreens';
 import { api } from './services/api';
+import { signOutGoogleNative } from './services/googleAuth';
 import { supabase } from './services/supabaseClient';
 
 class SanctuaryErrorBoundary extends Component<
@@ -182,6 +184,7 @@ function AppContent() {
     const urlSubPromise = CapacitorApp.addListener('appUrlOpen', ({ url }) => {
       void (async () => {
         try {
+          void Browser.close().catch(() => {});
           const parsed = new URL(url);
           const code = parsed.searchParams.get('code');
           if (code && supabase) {
@@ -222,6 +225,15 @@ function AppContent() {
         setPublicRoute('reset-password');
       } else if (event === 'SIGNED_OUT') {
         setUser(null);
+      } else if (event === 'SIGNED_IN') {
+        void api
+          .getSession()
+          .then((session) => {
+            if (session.authenticated && session.user) {
+              setUser(session.user);
+            }
+          })
+          .catch(() => {});
       }
     });
     return () => {
@@ -239,6 +251,10 @@ function AppContent() {
           const code = params.get('code');
           if (code) {
             await supabase.auth.exchangeCodeForSession(code).catch(() => {});
+            const cleaned = new URL(window.location.href);
+            cleaned.searchParams.delete('code');
+            cleaned.searchParams.delete('state');
+            window.history.replaceState({}, '', `${cleaned.pathname}${cleaned.search}`);
           }
         }
 
@@ -437,6 +453,7 @@ function AppContent() {
 
   const handleSignedOut = useCallback(() => {
     clearAccountLocalCache();
+    void signOutGoogleNative();
     try {
       sessionStorage.setItem(MANUAL_SIGNOUT_KEY, '1');
     } catch {

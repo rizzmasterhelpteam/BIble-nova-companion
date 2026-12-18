@@ -181,11 +181,11 @@
 
 /* Android / mobile safe-area helpers */
 .pb-safe {
-  padding-bottom: max(0.6rem, env(safe-area-inset-bottom));
+  padding-bottom: max(1.75rem, calc(env(safe-area-inset-bottom) + 0.75rem));
 }
 
 .pt-safe {
-  padding-top: max(0.5rem, env(safe-area-inset-top));
+  padding-top: max(1rem, calc(env(safe-area-inset-top) + 0.25rem));
 }
 
 /* Subtle mentor breathing, pure-opacity pose crossfade, and environmental animations */

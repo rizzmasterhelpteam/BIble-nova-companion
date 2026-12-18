@@ -145,6 +145,7 @@ export interface PublicUser {
   name: string;
   email: string;
   emailVerified: boolean;
+  hasPassword?: boolean;
   createdAt: string;
   onboarding: OnboardingState;
   preferences: UserPreferences;

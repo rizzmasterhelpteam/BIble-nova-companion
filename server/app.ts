@@ -151,13 +151,18 @@ export function createApp(
       (repo instanceof SupabaseStoreRepository || process.env.VERCEL === '1'));
 
   const ensureTestingAccess = async (user: StoredUser): Promise<StoredUser> => {
-    if (!testingPremiumUnlocked && !isUserAllowlistedTester(user)) return user;
+    const dbTestAccount = repo.isPremiumTestAccount
+      ? await repo.isPremiumTestAccount(user.id)
+      : false;
+    if (!testingPremiumUnlocked && !isUserAllowlistedTester(user) && !dbTestAccount) {
+      return user;
+    }
     if (hasActiveEntitlement(user.subscription)) return user;
     const upgraded = await repo.updateUser(user.id, (u) => ({
       ...u,
       subscription: createTestingPassSubscription('biblenova'),
     }));
-    return upgraded ?? user;
+    return upgraded ? { ...upgraded, hasPassword: user.hasPassword } : user;
   };
 
   const getOrCreateTesterUser = async (): Promise<StoredUser> => {
@@ -693,18 +698,32 @@ export function createApp(
 
   app.delete('/api/account', requireAuth, async (req, res) => {
     try {
+      const current = req.currentUser!;
       const password = String(req.body?.password || '');
-      const valid = password
-        ? await authService.verifyUserPassword(req.currentUser!.id, password)
-        : false;
-      if (!valid) {
-        res.status(401).json({
-          error: 'PASSWORD_REQUIRED',
-          message: 'Please enter your current password to confirm permanent account deletion.',
-        });
-        return;
+      const confirmOAuthDelete = req.body?.confirmOAuthDelete === true;
+      const isPasswordlessOAuth = current.hasPassword === false;
+
+      if (isPasswordlessOAuth) {
+        if (!confirmOAuthDelete) {
+          res.status(400).json({
+            error: 'CONFIRMATION_REQUIRED',
+            message: 'Please confirm permanent deletion of your Google-linked account.',
+          });
+          return;
+        }
+      } else {
+        const valid = password
+          ? await authService.verifyUserPassword(current.id, password)
+          : false;
+        if (!valid) {
+          res.status(401).json({
+            error: 'PASSWORD_REQUIRED',
+            message: 'Please enter your current password to confirm permanent account deletion.',
+          });
+          return;
+        }
       }
-      await repo.deleteUser(req.currentUser!.id);
+      await repo.deleteUser(current.id);
       clearSessionCookie(req, res);
       res.json({ ok: true });
     } catch (err) {

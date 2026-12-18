@@ -60,7 +60,7 @@ function defaultSubscription(nowIso: string): SubscriptionRecord {
   };
 }
 
-function rowToStoredUser(row: ProfileRow): StoredUser {
+function rowToStoredUser(row: ProfileRow, hasPassword?: boolean): StoredUser {
   const nowIso = row.updated_at || new Date().toISOString();
   return {
     id: row.id,
@@ -69,6 +69,7 @@ function rowToStoredUser(row: ProfileRow): StoredUser {
     passwordHash: '',
     passwordSalt: '',
     emailVerified: Boolean(row.email_verified),
+    hasPassword,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     onboarding: {
@@ -155,9 +156,24 @@ export class SupabaseStoreRepository implements StoreRepository {
   }
 
   async ensureProfileForAuthUser(authUser: SupabaseAuthUser): Promise<StoredUser> {
+    const providers = Array.isArray(authUser.app_metadata?.providers)
+      ? authUser.app_metadata.providers
+      : [];
+    const hasPassword =
+      providers.length > 0
+        ? providers.includes('email')
+        : authUser.app_metadata?.provider === 'email' || Boolean(authUser.email && authUser.app_metadata?.provider !== 'google');
+
     const existing = await this.findUserById(authUser.id);
     const verified = Boolean(authUser.email_confirmed_at);
     const email = (authUser.email || '').trim().toLowerCase();
+    const metaFullName =
+      typeof authUser.user_metadata?.full_name === 'string'
+        ? authUser.user_metadata.full_name.trim()
+        : '';
+    const metaName =
+      typeof authUser.user_metadata?.name === 'string' ? authUser.user_metadata.name.trim() : '';
+    const resolvedMetaName = metaFullName || metaName;
 
     if (existing) {
       if ((verified && !existing.emailVerified) || (email && email !== existing.email)) {
@@ -166,23 +182,22 @@ export class SupabaseStoreRepository implements StoreRepository {
           email: email || u.email,
           emailVerified: verified || u.emailVerified,
         }));
-        if (synced) return synced;
+        if (synced) return { ...synced, hasPassword };
       }
-      return existing;
+      return { ...existing, hasPassword };
     }
 
     const now = new Date().toISOString();
-    const metaName =
-      typeof authUser.user_metadata?.name === 'string' ? authUser.user_metadata.name.trim() : '';
     const fallbackName = email ? email.split('@')[0] : 'Friend';
 
     const newUser: StoredUser = {
       id: authUser.id,
-      name: metaName || fallbackName || 'Friend',
+      name: resolvedMetaName || fallbackName || 'Friend',
       email,
       passwordHash: '',
       passwordSalt: '',
       emailVerified: verified,
+      hasPassword,
       createdAt: authUser.created_at || now,
       updatedAt: now,
       onboarding: {
@@ -279,6 +294,19 @@ export class SupabaseStoreRepository implements StoreRepository {
       throw new Error(`Failed to update profile: ${error.message}`);
     }
     return data ? rowToStoredUser(data as ProfileRow) : null;
+  }
+
+  async isPremiumTestAccount(userId: string): Promise<boolean> {
+    const { data, error } = await this.admin
+      .from('premium_test_accounts')
+      .select('user_id')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (error) {
+      return false;
+    }
+    return Boolean(data?.user_id);
   }
 
   async deleteUser(id: string): Promise<boolean> {

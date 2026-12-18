@@ -82,6 +82,7 @@ declare
   display_name text;
 begin
   display_name := coalesce(
+    nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''),
     nullif(trim(new.raw_user_meta_data ->> 'name'), ''),
     nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
     'Friend'

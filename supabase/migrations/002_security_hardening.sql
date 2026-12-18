@@ -18,6 +18,7 @@ create index if not exists idx_rate_limit_buckets_expires_at
 revoke all privileges on table private.rate_limit_buckets from public, anon, authenticated;
 grant select, insert, update, delete on table private.rate_limit_buckets to service_role;
 
+drop function if exists public.check_rate_limits(jsonb);
 create or replace function public.check_rate_limits(p_buckets jsonb)
 returns table(allowed boolean, retry_after_seconds integer)
 language plpgsql

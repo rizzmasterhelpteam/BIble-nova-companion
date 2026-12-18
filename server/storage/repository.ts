@@ -23,6 +23,7 @@ export interface StoredUser {
   passwordHash: string;
   passwordSalt: string;
   emailVerified: boolean;
+  hasPassword?: boolean;
   createdAt: string;
   updatedAt: string;
   onboarding: OnboardingState;
@@ -91,6 +92,7 @@ export interface StoreRepository {
   deleteUser(id: string): MaybePromise<boolean>;
   claimPurchaseTokenOwner(params: PurchaseTokenClaimParams): MaybePromise<boolean>;
   checkRateLimits?(buckets: RateLimitBucketSpec[]): MaybePromise<RateLimitResult | null>;
+  isPremiumTestAccount?(userId: string): MaybePromise<boolean>;
 
   createSession(session: StoredSession): MaybePromise<void>;
   findSession(tokenHash: string): MaybePromise<StoredSession | null>;

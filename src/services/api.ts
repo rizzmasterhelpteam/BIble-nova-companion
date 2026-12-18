@@ -241,10 +241,10 @@ export const api = {
 
   exportAccount: () => request<Record<string, unknown>>('/api/account/export'),
 
-  deleteAccount: (password: string) =>
+  deleteAccount: (password: string, confirmOAuthDelete: boolean = false) =>
     request<{ ok: boolean }>('/api/account', {
       method: 'DELETE',
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ password, confirmOAuthDelete }),
     }),
 
   getBillingCatalog: () =>

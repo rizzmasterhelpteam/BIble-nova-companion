@@ -181,6 +181,7 @@ export function AccountScreens({
   // Privacy / Delete account
   const [confirmClearJournals, setConfirmClearJournals] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
+  const [confirmOAuthDelete, setConfirmOAuthDelete] = useState(false);
   const [showDeleteBox, setShowDeleteBox] = useState(false);
 
   // Help / Report
@@ -348,7 +349,7 @@ export function AccountScreens({
     clearFeedback();
     setBusy(true);
     try {
-      await api.deleteAccount(deletePassword);
+      await api.deleteAccount(deletePassword, user.hasPassword === false && confirmOAuthDelete);
       if (supabase) {
         await supabase.auth.signOut().catch(() => {});
       }
@@ -804,43 +805,52 @@ export function AccountScreens({
           </ParchmentSheet>
 
           <ParchmentSheet showSprigs={false}>
-            <form onSubmit={handleUpdatePassword} className="space-y-4">
-              <h2 className="font-serif text-xl font-bold text-[#1D1810]">Update password</h2>
-              <div>
-                <label htmlFor="cur-pwd" className="mb-1 block text-xs font-bold text-[#5C4E38]">
-                  Current password
-                </label>
-                <input
-                  id="cur-pwd"
-                  type="password"
-                  required
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="parchment-input h-12 w-full rounded-full px-4 text-sm"
-                />
+            {user.hasPassword === false ? (
+              <div className="space-y-2">
+                <h2 className="font-serif text-xl font-bold text-[#1D1810]">Google sign-in active</h2>
+                <p className="text-xs leading-relaxed text-[#5C4E38]">
+                  This account signs in through Google. Password and security settings are managed directly in your Google Account.
+                </p>
               </div>
-              <div>
-                <label htmlFor="new-pwd" className="mb-1 block text-xs font-bold text-[#5C4E38]">
-                  New password (at least 8 characters)
-                </label>
-                <input
-                  id="new-pwd"
-                  type="password"
-                  required
-                  minLength={8}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="parchment-input h-12 w-full rounded-full px-4 text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={busy}
-                className="btn-cream-outline h-12 w-full rounded-full text-sm font-bold disabled:opacity-50"
-              >
-                Update password
-              </button>
-            </form>
+            ) : (
+              <form onSubmit={handleUpdatePassword} className="space-y-4">
+                <h2 className="font-serif text-xl font-bold text-[#1D1810]">Update password</h2>
+                <div>
+                  <label htmlFor="cur-pwd" className="mb-1 block text-xs font-bold text-[#5C4E38]">
+                    Current password
+                  </label>
+                  <input
+                    id="cur-pwd"
+                    type="password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="parchment-input h-12 w-full rounded-full px-4 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="new-pwd" className="mb-1 block text-xs font-bold text-[#5C4E38]">
+                    New password (at least 8 characters)
+                  </label>
+                  <input
+                    id="new-pwd"
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="parchment-input h-12 w-full rounded-full px-4 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="btn-cream-outline h-12 w-full rounded-full text-sm font-bold disabled:opacity-50"
+                >
+                  Update password
+                </button>
+              </form>
+            )}
           </ParchmentSheet>
         </div>
       )}
@@ -1364,26 +1374,41 @@ export function AccountScreens({
                 </button>
               ) : (
                 <form onSubmit={handleDeleteAccount} className="mt-3.5 space-y-3">
-                  <div>
-                    <label htmlFor="del-pwd" className="mb-1 block text-xs font-bold text-[#5C4E38]">
-                      Confirm your password to permanently delete your account
+                  {user.hasPassword === false ? (
+                    <label className="flex cursor-pointer items-start gap-2.5 text-xs text-[#5C4E38]">
+                      <input
+                        type="checkbox"
+                        checked={confirmOAuthDelete}
+                        onChange={(e) => setConfirmOAuthDelete(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-[#A83C34]"
+                      />
+                      <span>
+                        I confirm that I want to permanently delete my Google-linked Bible Nova Voice account and all saved data.
+                      </span>
                     </label>
-                    <input
-                      id="del-pwd"
-                      type="password"
-                      required
-                      value={deletePassword}
-                      onChange={(e) => setDeletePassword(e.target.value)}
-                      placeholder="Enter your current password"
-                      className="parchment-input h-12 w-full rounded-full px-4 text-sm"
-                    />
-                  </div>
+                  ) : (
+                    <div>
+                      <label htmlFor="del-pwd" className="mb-1 block text-xs font-bold text-[#5C4E38]">
+                        Confirm your password to permanently delete your account
+                      </label>
+                      <input
+                        id="del-pwd"
+                        type="password"
+                        required
+                        value={deletePassword}
+                        onChange={(e) => setDeletePassword(e.target.value)}
+                        placeholder="Enter your current password"
+                        className="parchment-input h-12 w-full rounded-full px-4 text-sm"
+                      />
+                    </div>
+                  )}
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         setShowDeleteBox(false);
                         setDeletePassword('');
+                        setConfirmOAuthDelete(false);
                       }}
                       className="btn-cream-outline h-10 rounded-full px-4 text-xs font-bold"
                     >
@@ -1391,7 +1416,10 @@ export function AccountScreens({
                     </button>
                     <button
                       type="submit"
-                      disabled={busy || !deletePassword}
+                      disabled={
+                        busy ||
+                        (user.hasPassword === false ? !confirmOAuthDelete : !deletePassword)
+                      }
                       className="h-10 rounded-full bg-[#A83C34] px-5 text-xs font-bold text-white hover:bg-[#BF483F] disabled:opacity-50"
                     >
                       {busy ? 'Deleting...' : 'Permanently delete account'}

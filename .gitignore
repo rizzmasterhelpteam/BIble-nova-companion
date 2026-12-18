@@ -16,6 +16,7 @@ android/local.properties
 *.jks
 *.keystore
 android/.gradle/
+android/.idea/
 android/app/build/
 android/app/release/
 android/build/

@@ -850,4 +850,110 @@ describe('6. Testing Access Mode (All Premium Unlocked for QA)', () => {
     const live31 = buildLiveTuningConfig('gemini-3.1-flash-live-preview');
     assert.equal(live31.thinkingConfig?.thinkingLevel, 'MINIMAL');
   });
+
+  it('supports passwordless OAuth account deletion confirmation and permanent tester entitlements', async () => {
+    let premiumDbUserId = '';
+    class TesterRepo extends InMemoryStoreRepository {
+      isPremiumTestAccount(userId: string): boolean {
+        return Boolean(premiumDbUserId && userId === premiumDbUserId);
+      }
+    }
+
+    const repo = new TesterRepo({
+      users: [],
+      sessions: [],
+      tokens: [],
+      journals: [],
+      reports: [],
+    });
+    const srv = await startTestServer(repo);
+    const prevTesterIds = process.env.TESTER_USER_IDS;
+
+    try {
+      const oauthSignup = await apiFetch(srv.baseUrl, '/api/auth/signup', {
+        method: 'POST',
+        body: {
+          name: 'Google User',
+          email: 'google.oauth@example.com',
+          password: 'Password2026!',
+          acceptedTerms: true,
+        },
+      });
+      assert.equal(oauthSignup.status, 201);
+      const oauthUserId = (oauthSignup.json.user as { id: string }).id;
+
+      // Mark user as passwordless OAuth account and permanently DB-listed tester
+      await repo.updateUser(oauthUserId, (u) => ({
+        ...u,
+        hasPassword: false,
+      }));
+      premiumDbUserId = oauthUserId;
+
+      const dbTesterSession = await apiFetch(srv.baseUrl, '/api/auth/session', {
+        cookie: oauthSignup.cookie,
+      });
+      assert.equal(dbTesterSession.status, 200);
+      assert.equal(
+        (dbTesterSession.json.user as { hasPassword?: boolean; entitlement: { active: boolean } })
+          .hasPassword,
+        false
+      );
+      assert.equal(
+        (dbTesterSession.json.user as { entitlement: { active: boolean } }).entitlement.active,
+        true
+      );
+
+      // TESTER_USER_IDS env allowlist also unlocks permanent premium access
+      const envTesterSignup = await apiFetch(srv.baseUrl, '/api/auth/signup', {
+        method: 'POST',
+        body: {
+          name: 'Env Tester',
+          email: 'env.tester@example.com',
+          password: 'Password2026!',
+          acceptedTerms: true,
+        },
+      });
+      assert.equal(envTesterSignup.status, 201);
+      const envTesterId = (envTesterSignup.json.user as { id: string }).id;
+      assert.equal(
+        (envTesterSignup.json.user as { entitlement: { active: boolean } }).entitlement.active,
+        false
+      );
+
+      process.env.TESTER_USER_IDS = envTesterId;
+      const envTesterSession = await apiFetch(srv.baseUrl, '/api/auth/session', {
+        cookie: envTesterSignup.cookie,
+      });
+      assert.equal(envTesterSession.status, 200);
+      assert.equal(
+        (envTesterSession.json.user as { entitlement: { active: boolean } }).entitlement.active,
+        true
+      );
+
+      // Passwordless OAuth account requires confirmOAuthDelete=true instead of password
+      const missingConfirm = await apiFetch(srv.baseUrl, '/api/account', {
+        method: 'DELETE',
+        body: { password: '' },
+        cookie: oauthSignup.cookie,
+      });
+      assert.equal(missingConfirm.status, 400);
+      assert.equal(missingConfirm.json.error, 'CONFIRMATION_REQUIRED');
+
+      const confirmedDelete = await apiFetch(srv.baseUrl, '/api/account', {
+        method: 'DELETE',
+        body: { confirmOAuthDelete: true },
+        cookie: oauthSignup.cookie,
+      });
+      assert.equal(confirmedDelete.status, 200);
+
+      const postDeleteSession = await apiFetch(srv.baseUrl, '/api/auth/session', {
+        cookie: oauthSignup.cookie,
+      });
+      assert.equal(postDeleteSession.json.authenticated, false);
+    } finally {
+      if (prevTesterIds === undefined) delete process.env.TESTER_USER_IDS;
+      else process.env.TESTER_USER_IDS = prevTesterIds;
+      await srv.close();
+    }
+  });
 });
