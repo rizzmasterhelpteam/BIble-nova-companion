@@ -26,7 +26,7 @@ export function LegalModal({
       aria-modal="true"
       aria-labelledby="legal-modal-title"
     >
-      <div className="parchment-sheet flex max-h-[85vh] w-full max-w-2xl flex-col rounded-t-[30px] text-[#1D1810] sm:rounded-[30px]">
+      <div className="parchment-sheet pb-safe flex max-h-[85vh] w-full max-w-2xl flex-col rounded-t-[30px] text-[#1D1810] sm:rounded-[30px]">
         <div className="flex items-center justify-between border-b border-[#D5C39C] px-6 py-4">
           <div>
             <h2 id="legal-modal-title" className="font-serif text-xl font-bold text-[#1D1810]">

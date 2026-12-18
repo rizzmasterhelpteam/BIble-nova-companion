@@ -152,7 +152,7 @@ export function PaywallScreen({
         fixedBackdrop={true}
       />
 
-      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[600px] flex-col justify-between px-4 pt-3 pb-8 sm:px-6">
+      <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-screen w-full max-w-[600px] flex-col justify-between px-4 py-4 sm:px-6">
         <TopBrandBar
           leftSlot={
             <button

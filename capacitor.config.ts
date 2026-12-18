@@ -21,17 +21,22 @@ const config: CapacitorConfig = {
       launchFadeOutDuration: 220,
       backgroundColor: '#171C17',
       showSpinner: false,
-      splashFullScreen: true,
-      splashImmersive: true,
+      splashFullScreen: false,
+      splashImmersive: false,
     },
     Keyboard: {
       resize: KeyboardResize.Native,
       style: KeyboardStyle.Dark,
-      resizeOnFullScreen: true,
+    },
+    SystemBars: {
+      insetsHandling: 'css',
+      style: 'DARK',
+      initialViewportFitValueHint: 'cover',
+      hidden: false,
     },
     StatusBar: {
+      overlaysWebView: true,
       style: 'DARK',
-      backgroundColor: '#171C17',
     },
   },
 };

@@ -178,8 +178,17 @@ function AppContent() {
   // Configure Capacitor native status bar, splash hide, deep-link URLs, and hardware back button
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
-    void StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
-    void StatusBar.setBackgroundColor({ color: '#171C17' }).catch(() => {});
+    const applyStatusBar = () => {
+      void StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
+      void StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
+    };
+    applyStatusBar();
+
+    const appStatePromise = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) {
+        applyStatusBar();
+      }
+    });
 
     const urlSubPromise = CapacitorApp.addListener('appUrlOpen', ({ url }) => {
       void (async () => {
@@ -206,6 +215,7 @@ function AppContent() {
     });
 
     return () => {
+      void appStatePromise.then((handle) => handle.remove());
       void urlSubPromise.then((handle) => handle.remove());
     };
   }, []);

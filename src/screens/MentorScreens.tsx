@@ -1345,7 +1345,7 @@ export function MentorScreens({
             aria-label="Conversation transcript"
           >
             <div className="parchment-sheet flex h-full w-full max-w-md flex-col rounded-none border-l border-[#D5C39C]">
-              <div className="flex items-center justify-between border-b border-[#D5C39C] px-5 py-4">
+              <div className="pt-safe flex items-center justify-between border-b border-[#D5C39C] px-5 py-4">
                 <h2 className="font-serif text-lg font-bold text-[#1D1810]">Transcript</h2>
                 <button
                   type="button"
@@ -1356,7 +1356,7 @@ export function MentorScreens({
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <div className="flex-1 space-y-3 overflow-y-auto p-5">
+              <div className="pb-safe flex-1 space-y-3 overflow-y-auto p-5">
                 {messages.length === 0 ? (
                   <p className="text-sm text-[#5C4E38]">
                     Your conversation transcript will appear here as you speak or write.
