@@ -10,9 +10,9 @@ import {
   smoothAudioLevel,
   type AudioSmootherState,
   type SubscriptionRecord,
-} from '../../shared/types';
-import { validateMentorTurnOutput } from '../ai/geminiService';
-import { createApp } from '../app';
+} from '../../shared/types.js';
+import { validateMentorTurnOutput } from '../ai/geminiService.js';
+import { createApp } from '../app.js';
 import {
   BillingError,
   createSimulatedSubscription,
@@ -23,7 +23,7 @@ import {
   isDevBillingSimulatorEnabled,
   LIVE_SESSION_MAX_SECONDS,
   selectAllowedGooglePlayLineItem,
-} from '../billing/entitlement';
+} from '../billing/entitlement.js';
 import {
   attachLiveWebSocketServer,
   buildLiveTuningConfig,
@@ -32,19 +32,19 @@ import {
   WS_CLOSE_CONCURRENT_SESSION,
   WS_CLOSE_ENTITLEMENT_LOST,
   WS_CLOSE_UNAUTHORIZED,
-} from '../live/liveBridge';
+} from '../live/liveBridge.js';
 import {
   getAvailableTranslations,
   lookupPassage,
   searchScripture,
   validateScriptureReferences,
-} from '../scripture/scriptureService';
+} from '../scripture/scriptureService.js';
 import {
   hashPasswordWithScrypt,
   InMemoryStoreRepository,
   verifyPasswordWithScrypt,
-} from '../storage/repository';
-import { getSupabaseServerConfig } from '../storage/supabaseRepository';
+} from '../storage/repository.js';
+import { getSupabaseServerConfig } from '../storage/supabaseRepository.js';
 
 async function startTestServer(repo: InMemoryStoreRepository) {
   const ctx = createApp(repo, { disableRateLimit: true });

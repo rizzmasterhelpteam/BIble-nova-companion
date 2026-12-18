@@ -3,13 +3,13 @@ import http from 'node:http';
 import path from 'node:path';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
-import { createApp } from './server/app';
-import { attachLiveWebSocketServer } from './server/live/liveBridge';
-import { JsonFileStoreRepository } from './server/storage/repository';
+import { createApp } from './server/app.js';
+import { attachLiveWebSocketServer } from './server/live/liveBridge.js';
+import { JsonFileStoreRepository } from './server/storage/repository.js';
 import {
   getSupabaseServerConfig,
   SupabaseStoreRepository,
-} from './server/storage/supabaseRepository';
+} from './server/storage/supabaseRepository.js';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();

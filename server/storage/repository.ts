@@ -8,13 +8,13 @@ import {
   type SubscriptionPlanId,
   type SubscriptionRecord,
   type UserPreferences,
-} from '../../shared/types';
+} from '../../shared/types.js';
 import {
   createSimulatedSubscription,
   hashPurchaseToken,
   isProductionEnv,
-} from '../billing/entitlement';
-import { lookupPassage } from '../scripture/scriptureService';
+} from '../billing/entitlement.js';
+import { lookupPassage } from '../scripture/scriptureService.js';
 
 export interface StoredUser {
   id: string;

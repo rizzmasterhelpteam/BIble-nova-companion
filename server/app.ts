@@ -13,7 +13,7 @@ import {
   type SubscriptionPlanId,
   type SubscriptionStatus,
   type SupportedVoiceName,
-} from '../shared/types';
+} from '../shared/types.js';
 import {
   AiServiceError,
   generateMentorTurn,
@@ -21,14 +21,14 @@ import {
   generateStudyFeedback,
   synthesizeMentorSpeech,
   transcribeTurnAudio,
-} from './ai/geminiService';
+} from './ai/geminiService.js';
 import {
   AuthError,
   AuthService,
   clearSessionCookie,
   setSessionCookie,
   toPublicUser,
-} from './auth/authService';
+} from './auth/authService.js';
 import {
   BillingError,
   createSimulatedSubscription,
@@ -39,12 +39,12 @@ import {
   isDevBillingSimulatorEnabled,
   isProductionEnv,
   verifyGooglePlayPurchaseDetailed,
-} from './billing/entitlement';
+} from './billing/entitlement.js';
 import {
   createEphemeralLiveSessionToken,
   LiveSessionManager,
   LiveTokenService,
-} from './live/liveBridge';
+} from './live/liveBridge.js';
 import {
   apiCorsMiddleware,
   attachSessionMiddleware,
@@ -52,20 +52,20 @@ import {
   csrfProtection,
   requireActiveSubscription,
   requireAuth,
-} from './middleware/security';
+} from './middleware/security.js';
 import {
   getAvailableTranslations,
   listSamplePassages,
   lookupPassage,
   searchScripture,
   validateScriptureReferences,
-} from './scripture/scriptureService';
+} from './scripture/scriptureService.js';
 import {
   hashPasswordWithScrypt,
   type StoredUser,
   type StoreRepository,
-} from './storage/repository';
-import { SupabaseStoreRepository } from './storage/supabaseRepository';
+} from './storage/repository.js';
+import { SupabaseStoreRepository } from './storage/supabaseRepository.js';
 
 export interface AppContext {
   app: Express;

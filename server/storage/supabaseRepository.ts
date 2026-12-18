@@ -6,7 +6,7 @@ import {
   type OnboardingState,
   type SubscriptionRecord,
   type UserPreferences,
-} from '../../shared/types';
+} from '../../shared/types.js';
 import type {
   PurchaseTokenClaimParams,
   RateLimitBucketSpec,
@@ -16,7 +16,7 @@ import type {
   StoredToken,
   StoredUser,
   StoreRepository,
-} from './repository';
+} from './repository.js';
 
 interface ProfileRow {
   id: string;

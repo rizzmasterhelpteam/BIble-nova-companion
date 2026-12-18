@@ -3,7 +3,7 @@ import type {
   CustomStudyConfig,
   GuidanceStyle,
   StudyModeId,
-} from '../../shared/types';
+} from '../../shared/types.js';
 
 function describeGuidanceStyle(style: GuidanceStyle): string {
   switch (style) {

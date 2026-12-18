@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ScriptureReference } from '../../shared/types';
+import type { ScriptureReference } from '../../shared/types.js';
 
 interface RawScriptureBook {
   name: string;

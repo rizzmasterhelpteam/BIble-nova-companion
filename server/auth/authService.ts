@@ -4,18 +4,18 @@ import {
   DEFAULT_USER_PREFERENCES,
   normalizeGuidanceStyle,
   type PublicUser,
-} from '../../shared/types';
-import { getEntitlementSummary } from '../billing/entitlement';
+} from '../../shared/types.js';
+import { getEntitlementSummary } from '../billing/entitlement.js';
 import {
   hashPasswordWithScrypt,
   verifyPasswordWithScrypt,
   type StoredUser,
   type StoreRepository,
-} from '../storage/repository';
+} from '../storage/repository.js';
 import {
   createSupabaseAnonClient,
   SupabaseStoreRepository,
-} from '../storage/supabaseRepository';
+} from '../storage/supabaseRepository.js';
 
 export const SESSION_COOKIE_NAME = 'bnv_session';
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days

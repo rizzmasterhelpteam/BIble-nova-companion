@@ -19,12 +19,12 @@ import {
   type GuidanceStyle,
   type ScriptureReference,
   type SupportedVoiceName,
-} from '../../shared/types';
-import { AI_MODELS, getGeminiV1BetaClient } from '../ai/geminiService';
-import { hasActiveEntitlement, LIVE_SESSION_MAX_SECONDS } from '../billing/entitlement';
-import { buildMentorSystemInstruction } from '../prompts/mentorPrompts';
-import { lookupPassage, searchScripture } from '../scripture/scriptureService';
-import type { StoreRepository } from '../storage/repository';
+} from '../../shared/types.js';
+import { AI_MODELS, getGeminiV1BetaClient } from '../ai/geminiService.js';
+import { hasActiveEntitlement, LIVE_SESSION_MAX_SECONDS } from '../billing/entitlement.js';
+import { buildMentorSystemInstruction } from '../prompts/mentorPrompts.js';
+import { lookupPassage, searchScripture } from '../scripture/scriptureService.js';
+import type { StoreRepository } from '../storage/repository.js';
 
 export const WS_CLOSE_SESSION_TIMEOUT = 4408;
 export const WS_CLOSE_ENTITLEMENT_LOST = 4402;

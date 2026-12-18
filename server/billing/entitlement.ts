@@ -4,7 +4,7 @@ import type {
   SubscriptionPlanId,
   SubscriptionRecord,
   SubscriptionStatus,
-} from '../../shared/types';
+} from '../../shared/types.js';
 
 export const LIVE_SESSION_MAX_SECONDS = 300;
 

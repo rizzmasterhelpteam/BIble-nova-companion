@@ -1,10 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { createApp, type AppContext } from '../server/app';
-import { InMemoryStoreRepository } from '../server/storage/repository';
+import { createApp, type AppContext } from '../server/app.js';
+import { InMemoryStoreRepository } from '../server/storage/repository.js';
 import {
   getSupabaseServerConfig,
   SupabaseStoreRepository,
-} from '../server/storage/supabaseRepository';
+} from '../server/storage/supabaseRepository.js';
 
 let cachedContext: AppContext | null = null;
 

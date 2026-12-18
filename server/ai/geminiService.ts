@@ -11,13 +11,13 @@ import {
   type StudyFeedbackResponse,
   type StudyModeId,
   type SupportedVoiceName,
-} from '../../shared/types';
-import { buildMentorSystemInstruction, buildStudyModePrompt } from '../prompts/mentorPrompts';
+} from '../../shared/types.js';
+import { buildMentorSystemInstruction, buildStudyModePrompt } from '../prompts/mentorPrompts.js';
 import {
   lookupPassage,
   searchScripture,
   validateScriptureReferences,
-} from '../scripture/scriptureService';
+} from '../scripture/scriptureService.js';
 
 export const AI_MODELS = {
   live: process.env.GEMINI_LIVE_MODEL || 'gemini-3.8-live',

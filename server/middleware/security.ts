@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { AuthService, extractSessionToken } from '../auth/authService';
-import { hasActiveEntitlement, isProductionEnv } from '../billing/entitlement';
-import type { StoreRepository, StoredUser } from '../storage/repository';
+import { AuthService, extractSessionToken } from '../auth/authService.js';
+import { hasActiveEntitlement, isProductionEnv } from '../billing/entitlement.js';
+import type { StoreRepository, StoredUser } from '../storage/repository.js';
 
 declare global {
   namespace Express {
