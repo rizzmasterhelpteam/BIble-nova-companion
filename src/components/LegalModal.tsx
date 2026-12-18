@@ -16,7 +16,7 @@ export function LegalModal({
     terms: 'Terms of Use',
     privacy: 'Privacy Policy',
     disclaimer: 'AI Companion Disclaimer',
-    about: 'About Bible Nova Voice',
+    about: 'About Bible Voice',
   };
 
   return (
@@ -48,10 +48,10 @@ export function LegalModal({
           {doc === 'terms' && (
             <>
               <p>
-                Welcome to <strong className="text-[#1D1810]">Bible Nova Voice</strong>. By creating an account or using the service, you agree to use this AI Bible companion respectfully for personal Scripture exploration, reflection, and prayer support.
+                Welcome to <strong className="text-[#1D1810]">Bible Voice</strong>. By creating an account or using the service, you agree to use this AI Bible companion respectfully for personal Scripture exploration, reflection, and prayer support.
               </p>
               <p>
-                <strong className="text-[#1D1810]">AI Companion Nature:</strong> Bible Nova Voice is an artificial intelligence software companion. It is not a divine figure, pastor, priest, licensed counselor, or medical provider.
+                <strong className="text-[#1D1810]">AI Companion Nature:</strong> Bible Voice is an artificial intelligence software companion. It is not a divine figure, pastor, priest, licensed counselor, or medical provider.
               </p>
               <p>
                 <strong className="text-[#1D1810]">Subscriptions:</strong> Paid subscriptions grant unlimited 5-minute Talk sessions and unlimited Guided Bible Study sessions while active. Subscriptions are billed through Google Play and can be canceled anytime in your Google Play account settings. You always retain access to your saved Spiritual Journal entries even after a subscription ends.
@@ -62,7 +62,7 @@ export function LegalModal({
           {doc === 'privacy' && (
             <>
               <p>
-                Your privacy and spiritual reflections are handled with care. Bible Nova Voice processes your spoken or typed input strictly to deliver real-time AI responses during your session.
+                Your privacy and spiritual reflections are handled with care. Bible Voice processes your spoken or typed input strictly to deliver real-time AI responses during your session.
               </p>
               <p>
                 <strong className="text-[#1D1810]">Audio Handling:</strong> Raw microphone audio is streamed or transcribed for your active turn and is not retained in application storage by default.
@@ -76,7 +76,7 @@ export function LegalModal({
           {doc === 'disclaimer' && (
             <>
               <p>
-                Bible Nova Voice is an AI-powered Bible study and reflection companion—not God, Jesus Christ, the Holy Spirit, a prophet, or an ordained minister.
+                Bible Voice is an AI-powered Bible study and reflection companion—not God, Jesus Christ, the Holy Spirit, a prophet, or an ordained minister.
               </p>
               <p>
                 Exact Bible quotations are grounded in the public-domain World English Bible (WEB) and clearly labeled with their translation. Reflections and practical applications are AI-generated to help you think and study, and they never replace real-world faith communities, pastoral care, medical treatment, or professional mental health counseling.
@@ -93,7 +93,7 @@ export function LegalModal({
                 Find peace. Grow in faith.
               </p>
               <p>
-                Bible Nova Voice was created as a calm, Scripture-centered companion for meaningful daily reflection, guided Bible study, and unhurried moments of prayer.
+                Bible Voice was created as a calm, Scripture-centered companion for meaningful daily reflection, guided Bible study, and unhurried moments of prayer.
               </p>
               <p>
                 Explore God’s Word, one conversation at a time—across welcoming Christian traditions and grounded in the World English Bible (Public Domain).

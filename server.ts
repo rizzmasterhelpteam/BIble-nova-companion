@@ -81,7 +81,7 @@ async function startServer() {
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(
-      `Bible Nova Voice listening on http://0.0.0.0:${PORT} (storage=${
+      `Bible Voice listening on http://0.0.0.0:${PORT} (storage=${
         supabaseCfg ? 'supabase' : 'json-file'
       }, live=${liveTokenMode})`
     );
@@ -89,6 +89,6 @@ async function startServer() {
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start Bible Nova Voice server:', err);
+  console.error('Failed to start Bible Voice server:', err);
   process.exit(1);
 });

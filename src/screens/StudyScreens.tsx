@@ -1167,7 +1167,7 @@ export function StudyScreens({
                     }`}
                   >
                     <p className="mb-1 text-xs font-bold text-[#7A5615]">
-                      {m.role === 'user' ? 'You' : 'Bible Nova Voice'}
+                      {m.role === 'user' ? 'You' : 'Bible Voice'}
                     </p>
                     <p className={m.role === 'mentor' ? 'font-serif text-[15px]' : ''}>{m.text}</p>
                   </div>

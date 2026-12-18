@@ -3,7 +3,7 @@ import { KeyboardResize, KeyboardStyle } from '@capacitor/keyboard';
 
 const config: CapacitorConfig = {
   appId: 'com.biblenovacompanion.app',
-  appName: 'Bible Nova Voice',
+  appName: 'Bible Voice',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

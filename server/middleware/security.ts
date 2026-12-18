@@ -100,7 +100,7 @@ export function requireActiveSubscription(req: Request, res: Response, next: Nex
   if (!hasActiveEntitlement(req.currentUser.subscription)) {
     res.status(402).json({
       error: 'SUBSCRIPTION_REQUIRED',
-      message: 'An active Bible Nova Voice subscription is required for live voice and AI guidance.',
+      message: 'An active Bible Voice subscription is required for live voice and AI guidance.',
       subscriptionStatus: req.currentUser.subscription.status,
     });
     return;

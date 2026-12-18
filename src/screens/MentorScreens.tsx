@@ -1373,7 +1373,7 @@ export function MentorScreens({
                       }`}
                     >
                       <p className="mb-1 text-xs font-bold text-[#7A5615]">
-                        {m.role === 'user' ? firstName : 'Bible Nova Voice'}
+                        {m.role === 'user' ? firstName : 'Bible Voice'}
                       </p>
                       <p className={m.role === 'mentor' ? 'font-serif' : ''}>{m.text}</p>
                     </div>

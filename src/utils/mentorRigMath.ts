@@ -2,7 +2,7 @@ import { smoothAudioLevel, type AudioSmootherState, type MentorAction } from '..
 
 /**
  * Pure, frame-rate-independent 2D studio sprite lip-sync & calm posture engine
- * for the Bible Nova Voice mentor.
+ * for the Bible Voice mentor.
  *
  * Key invariants:
  * - Hand-drawn 4-frame viseme lip-sync (`closed` | `mid` | `wide` | `round`) with minimum

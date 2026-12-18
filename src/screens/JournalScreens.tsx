@@ -172,7 +172,7 @@ export function JournalScreens({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `bible-nova-voice-journal-${entry.id}.json`;
+    a.download = `bible-voice-journal-${entry.id}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -330,7 +330,7 @@ export function JournalScreens({
                         }`}
                       >
                         <p className="mb-1 text-xs font-bold text-[#7A5615]">
-                          {m.role === 'user' ? 'You' : 'Bible Nova Voice'}
+                          {m.role === 'user' ? 'You' : 'Bible Voice'}
                         </p>
                         <p className={m.role === 'mentor' ? 'font-serif' : ''}>{m.text}</p>
                       </div>

@@ -51,7 +51,7 @@ function parseConfiguredOffers(value: string | undefined, fallback: string): Set
   );
 }
 
-/** Enforces the Play Console subscription product, base plan, and offer allowlist for Bible Nova Voice. */
+/** Enforces the Play Console subscription product, base plan, and offer allowlist for Bible Voice. */
 export function getGooglePlaySubscriptionAllowlist(): AllowedPlanSpec[] {
   return [
     {
@@ -74,7 +74,7 @@ export function getGooglePlaySubscriptionAllowlist(): AllowedPlanSpec[] {
   ];
 }
 
-/** Selects the single valid Bible Nova Voice line item returned by Play Subscriptions v2. */
+/** Selects the single valid Bible Voice line item returned by Play Subscriptions v2. */
 export function selectAllowedGooglePlayLineItem(
   lineItems: GooglePlayLineItem[]
 ): GooglePlayLineItem {
@@ -95,7 +95,7 @@ export function selectAllowedGooglePlayLineItem(
       'INVALID_SUBSCRIPTION_PLAN',
       matches.length > 1
         ? 'Google Play returned an ambiguous subscription payload.'
-        : 'This Google Play purchase does not match an allowed Bible Nova Voice plan.',
+        : 'This Google Play purchase does not match an allowed Bible Voice plan.',
       400
     );
   }
@@ -403,7 +403,7 @@ export async function verifyGooglePlayPurchaseDetailed(params: {
     if (res.status === 404) {
       throw new BillingError(
         'PURCHASE_NOT_FOUND',
-        'Google Play could not find this purchase for Bible Nova Voice.',
+        'Google Play could not find this purchase for Bible Voice.',
         400
       );
     }

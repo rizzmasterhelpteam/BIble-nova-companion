@@ -157,7 +157,7 @@ export const ParchmentSheet = memo(function ParchmentSheet({
   );
 });
 
-/** Centered Bible Nova Voice header over olive canopy matching all mockups */
+/** Centered Bible Voice header over olive canopy matching all mockups */
 export function TopBrandBar({
   rightSlot,
   leftSlot,
@@ -172,7 +172,7 @@ export function TopBrandBar({
         <BrandMark size={28} />
         <span aria-hidden="true" className="h-5 w-px bg-[#F6EFDF]/55" />
         <span className="font-sans text-[clamp(15px,4.6vw,18px)] font-bold tracking-tight whitespace-nowrap text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]">
-          Bible Nova Voice
+          Bible Voice
         </span>
       </div>
       <div className="flex min-w-[44px] justify-end">{rightSlot}</div>

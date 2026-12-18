@@ -176,7 +176,7 @@ export const BillingService = {
         return activated.user;
       }
       throw new Error(
-        'Google Play Billing is available inside the Bible Nova Voice Android app. Please open the app from Google Play to subscribe.'
+        'Google Play Billing is available inside the Bible Voice Android app. Please open the app from Google Play to subscribe.'
       );
     }
     const defaults = getDefaultPlanMeta(productId);

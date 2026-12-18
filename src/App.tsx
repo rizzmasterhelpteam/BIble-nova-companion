@@ -554,7 +554,7 @@ function AppContent() {
         />
         <div className="parchment-sheet relative z-10 flex flex-col items-center gap-3 rounded-[28px] px-8 py-6 text-[#1D1810]">
           <BrandMark size={40} />
-          <p className="font-serif text-xl font-bold">Bible Nova Voice</p>
+          <p className="font-serif text-xl font-bold">Bible Voice</p>
           <p className="text-xs font-medium text-[#5C4E38]">Preparing your sanctuary...</p>
         </div>
       </div>
@@ -699,7 +699,7 @@ function AppContent() {
               <BrandMark size={30} />
               <span aria-hidden="true" className="h-5 w-px bg-[#F6EFDF]/45" />
               <span className="font-sans text-base font-bold tracking-tight text-white">
-                Bible Nova Voice
+                Bible Voice
               </span>
             </div>
 

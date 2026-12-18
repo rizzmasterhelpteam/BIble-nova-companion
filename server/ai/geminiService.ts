@@ -354,7 +354,7 @@ export async function generateMentorTurn(params: {
 
   const historyLines = params.history
     .slice(-10)
-    .map((m) => `${m.role === 'user' ? params.firstName : 'Bible Nova Voice'}: ${m.text}`)
+    .map((m) => `${m.role === 'user' ? params.firstName : 'Bible Voice'}: ${m.text}`)
     .join('\n');
 
   const prompt = [

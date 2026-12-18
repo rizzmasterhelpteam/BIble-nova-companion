@@ -136,7 +136,7 @@ export function ResetPasswordPage({ onDone }: { onDone: () => void }) {
                   onClick={onDone}
                   className="btn-gold-gloss h-12 w-full rounded-full text-sm font-bold"
                 >
-                  Continue to Bible Nova Voice
+                  Continue to Bible Voice
                 </button>
               </div>
             ) : ready ? (
@@ -230,7 +230,7 @@ export function PublicLegalPage({
           <div className="space-y-4 text-sm leading-relaxed text-[#3E3628]">
             <div>
               <h1 className="font-serif text-2xl font-bold text-[#1D1810]">
-                {kind === 'privacy' ? 'Privacy Policy — Bible Nova Voice' : 'Terms of Use — Bible Nova Voice'}
+                {kind === 'privacy' ? 'Privacy Policy — Bible Voice' : 'Terms of Use — Bible Voice'}
               </h1>
               <GoldFlourish className="mx-0 mt-1.5 w-32" />
             </div>
@@ -238,7 +238,7 @@ export function PublicLegalPage({
             {kind === 'privacy' ? (
               <>
                 <p>
-                  Bible Nova Voice respects your privacy. We collect only the account information
+                  Bible Voice respects your privacy. We collect only the account information
                   you provide (name, email address, spiritual reflection preferences, and saved
                   Spiritual Journal entries when enabled) to deliver your personal AI Bible study
                   and voice reflection experience.
@@ -260,12 +260,12 @@ export function PublicLegalPage({
             ) : (
               <>
                 <p>
-                  Welcome to <strong className="text-[#1D1810]">Bible Nova Voice</strong>. By
+                  Welcome to <strong className="text-[#1D1810]">Bible Voice</strong>. By
                   creating an account or using the service, you agree to use this AI Bible
                   companion respectfully for personal Scripture study, reflection, and prayer.
                 </p>
                 <p>
-                  <strong className="text-[#1D1810]">AI Companion Nature:</strong> Bible Nova Voice
+                  <strong className="text-[#1D1810]">AI Companion Nature:</strong> Bible Voice
                   is an artificial intelligence software tool—not God, a priest, pastor, local
                   church, licensed counselor, or medical provider. If you are in crisis, please
                   contact local emergency services immediately.
@@ -273,7 +273,7 @@ export function PublicLegalPage({
                 <p>
                   <strong className="text-[#1D1810]">Subscriptions:</strong> Paid subscriptions on
                   Android are billed and managed through Google Play under Payments &amp;
-                  subscriptions. Deleting your Bible Nova Voice account removes your app profile and
+                  subscriptions. Deleting your Bible Voice account removes your app profile and
                   journals, and you should cancel active recurring billing directly in Google Play.
                 </p>
               </>
@@ -284,7 +284,7 @@ export function PublicLegalPage({
               onClick={onBackToApp}
               className="btn-gold-gloss h-11 rounded-full px-6 text-xs font-bold"
             >
-              Open Bible Nova Voice
+              Open Bible Voice
             </button>
           </div>
         </ParchmentSheet>
@@ -372,7 +372,7 @@ export function PublicDeleteAccountPage({
           <div className="space-y-4">
             <div className="text-center">
               <h1 className="font-serif text-2xl font-bold text-[#8E3B36]">
-                Delete Bible Nova Voice Account
+                Delete Bible Voice Account
               </h1>
               <GoldFlourish className="mt-1.5 w-32" />
             </div>
@@ -403,7 +403,7 @@ export function PublicDeleteAccountPage({
             {deleted ? (
               <div className="space-y-3 text-center">
                 <p className="text-sm font-bold text-[#2B4016]">
-                  Your Bible Nova Voice account and saved data have been permanently deleted.
+                  Your Bible Voice account and saved data have been permanently deleted.
                 </p>
                 <button
                   type="button"

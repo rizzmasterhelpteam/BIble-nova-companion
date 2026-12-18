@@ -304,7 +304,7 @@ export function createApp(
     const geminiKey = process.env.GEMINI_API_KEY?.trim();
     res.json({
       ok: true,
-      application: 'Bible Nova Voice',
+      application: 'Bible Voice',
       authProvider: authService.isSupabaseBacked() ? 'supabase' : 'local',
       liveMode: useEphemeralLive ? 'ephemeral' : 'ws_proxy',
       geminiConfigured: Boolean(geminiKey && geminiKey !== 'MY_GEMINI_API_KEY'),
@@ -687,7 +687,7 @@ export function createApp(
       const journals = await repo.listJournals(user.id);
       res.json({
         exportedAt: new Date().toISOString(),
-        application: 'Bible Nova Voice',
+        application: 'Bible Voice',
         account: toPublicUser(user),
         journals,
       });

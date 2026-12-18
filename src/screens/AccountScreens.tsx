@@ -106,8 +106,8 @@ const FAQ_ITEMS = [
     a: 'Subscribers enjoy unlimited Talk sessions, and each individual voice session lasts up to 5 minutes so conversations stay focused, peaceful, and responsive.',
   },
   {
-    q: 'Which Bible translation does Bible Nova Voice use?',
-    a: 'Bible Nova Voice uses the World English Bible (WEB), a clear, modern public-domain translation. Exact quotations are verified against the local WEB dataset.',
+    q: 'Which Bible translation does Bible Voice use?',
+    a: 'Bible Voice uses the World English Bible (WEB), a clear, modern public-domain translation. Exact quotations are verified against the local WEB dataset.',
   },
   {
     q: 'Can I still view my Spiritual Journal if my subscription ends?',
@@ -122,8 +122,8 @@ const FAQ_ITEMS = [
     a: 'No. Your microphone is only used during an active voice session after you consent, and stops immediately when you mute, switch to keyboard, background the app, or end the session.',
   },
   {
-    q: 'Is Bible Nova Voice a church or licensed counselor?',
-    a: 'No. Bible Nova Voice is an AI Bible companion for Scripture study, prayer, and encouragement. It does not replace a local church, pastor, or licensed mental health professional.',
+    q: 'Is Bible Voice a church or licensed counselor?',
+    a: 'No. Bible Voice is an AI Bible companion for Scripture study, prayer, and encouragement. It does not replace a local church, pastor, or licensed mental health professional.',
   },
 ];
 
@@ -319,7 +319,7 @@ export function AccountScreens({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `bible-nova-voice-account-export.json`;
+      a.download = `bible-voice-account-export.json`;
       a.click();
       URL.revokeObjectURL(url);
       setNotice('Your account export has been downloaded.');
@@ -500,7 +500,7 @@ export function AccountScreens({
             <div className="-mt-14 h-24 w-24 shrink-0 overflow-hidden rounded-full border-[3px] border-[#D99216] bg-gradient-to-b from-[#FFF3C9] to-[#F7D786] shadow-[0_10px_24px_rgba(32,22,8,0.28)] sm:h-28 sm:w-28">
               <img
                 src="/assets/mentor/hero.webp"
-                alt="Bible Nova Voice portrait"
+                alt="Bible Voice portrait"
                 className="h-full w-full scale-110 object-cover object-top"
               />
             </div>
@@ -1226,7 +1226,7 @@ export function AccountScreens({
               </h1>
               <GoldFlourish className="mt-1.5 w-36" />
               <p className="mt-2 text-sm text-[#3E3628]">
-                Bible Nova Voice only lists translations bundled with verified, legally clear public-domain text.
+                Bible Voice only lists translations bundled with verified, legally clear public-domain text.
               </p>
             </div>
 
@@ -1375,7 +1375,7 @@ export function AccountScreens({
               <div className="mt-3 flex items-start gap-2.5 rounded-2xl border border-[#D9822B] bg-[#FFF2DF] p-3.5 text-xs text-[#7A3B08]">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B85C0B]" />
                 <span>
-                  <strong>Google Play subscription reminder:</strong> Deleting your Bible Nova Voice account does not automatically cancel an active Google Play subscription. Please cancel your subscription in the Google Play Store to prevent future renewals.
+                  <strong>Google Play subscription reminder:</strong> Deleting your Bible Voice account does not automatically cancel an active Google Play subscription. Please cancel your subscription in the Google Play Store to prevent future renewals.
                 </span>
               </div>
 
@@ -1398,7 +1398,7 @@ export function AccountScreens({
                         className="mt-0.5 h-4 w-4 accent-[#A83C34]"
                       />
                       <span>
-                        I confirm that I want to permanently delete my Google-linked Bible Nova Voice account and all saved data.
+                        I confirm that I want to permanently delete my Google-linked Bible Voice account and all saved data.
                       </span>
                     </label>
                   ) : (
@@ -1620,10 +1620,10 @@ export function AccountScreens({
           <ParchmentSheet showSprigs={false}>
             <div className="space-y-3 text-xs leading-relaxed text-[#4B4132]">
               <h2 className="font-serif text-lg font-bold text-[#1D1810]">
-                About Bible Nova Voice
+                About Bible Voice
               </h2>
               <p>
-                Bible Nova Voice is a real-time AI Bible companion designed to help you explore Scripture, pray, and reflect thoughtfully. It is an AI tool—not a pastor, local church, medical provider, or licensed counselor.
+                Bible Voice is a real-time AI Bible companion designed to help you explore Scripture, pray, and reflect thoughtfully. It is an AI tool—not a pastor, local church, medical provider, or licensed counselor.
               </p>
               <div className="flex flex-wrap gap-4 pt-1 font-bold">
                 <button

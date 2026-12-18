@@ -139,7 +139,7 @@ export const MentorAvatar = memo(function MentorAvatar({
                         key={frame}
                         ref={(el) => rig.setMouthFrameRef(frame, el)}
                         src={SPEAKING_FRAME_PATHS[frame]}
-                        alt={frame === 'closed' ? 'Bible Nova Voice mentor' : ''}
+                        alt={frame === 'closed' ? 'Bible Voice mentor' : ''}
                         aria-hidden={frame !== 'closed'}
                         decoding="async"
                         fetchPriority={frame === 'closed' || frame === 'mid' ? 'high' : 'auto'}
@@ -173,7 +173,7 @@ export const MentorAvatar = memo(function MentorAvatar({
             ) : (
               <img
                 src={rig.displayedSprite}
-                alt="Bible Nova Voice mentor"
+                alt="Bible Voice mentor"
                 decoding="async"
                 fetchPriority="high"
                 referrerPolicy="no-referrer"
