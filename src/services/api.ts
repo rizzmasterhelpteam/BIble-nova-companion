@@ -11,6 +11,7 @@ import type {
   StudyModeId,
   SubscriptionPlanId,
   SubscriptionStatus,
+  TalkStarterPlan,
   UserPreferences,
 } from '../../shared/types';
 import { getSupabaseAccessToken } from './supabaseClient';
@@ -210,6 +211,7 @@ export const api = {
     }),
 
   saveOnboarding: (body: {
+    starterPlan: TalkStarterPlan;
     goal?: string;
     friction?: string;
     guidanceStyle?: string;

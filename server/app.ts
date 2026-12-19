@@ -4,6 +4,7 @@ import {
   DEFAULT_USER_PREFERENCES,
   ENVIRONMENTS,
   normalizeGuidanceStyle,
+  parseTalkStarterPlan,
   type ChristianTradition,
   type ConversationMessage,
   type CustomStudyConfig,
@@ -548,6 +549,7 @@ export function createApp(
               ? body.friction.trim().slice(0, 140)
               : u.onboarding.friction,
           guidanceStyle: style,
+          starterPlan: parseTalkStarterPlan(body.starterPlan) ?? u.onboarding.starterPlan,
           planReady: Boolean(body.planReady ?? u.onboarding.planReady),
           completed: Boolean(body.completed ?? u.onboarding.completed),
         },

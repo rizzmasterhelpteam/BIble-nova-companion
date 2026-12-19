@@ -24,6 +24,7 @@ import { AccountScreens, type AccountSection } from './screens/AccountScreens';
 import { JournalScreens } from './screens/JournalScreens';
 import { MentorScreens } from './screens/MentorScreens';
 import { AuthFlowScreen, OnboardingScreens } from './screens/OnboardingScreens';
+import { STARTER_CACHE_KEY } from './utils/talkStarters';
 import { PaywallScreen } from './screens/PaywallScreen';
 import {
   PublicDeleteAccountPage,
@@ -96,6 +97,7 @@ function clearAccountLocalCache(): void {
   try {
     localStorage.removeItem(UI_TAB_KEY);
     localStorage.removeItem(UI_PREFS_KEY);
+    localStorage.removeItem(STARTER_CACHE_KEY);
   } catch {
     // ignore
   }
@@ -664,7 +666,7 @@ function AppContent() {
     );
   }
 
-  // ==================== 4-STEP ONBOARDING ====================
+  // ==================== ONBOARDING ====================
   if (entry === 'onboarding') {
     return (
       <div className={reducedMotionClass}>

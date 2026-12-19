@@ -7,7 +7,6 @@ import {
   Check,
   Eye,
   EyeOff,
-  Layers,
   Lock,
   Mail,
   Sparkles,
@@ -20,6 +19,7 @@ import {
   type GuidanceStyle,
   type MentorAction,
   type PublicUser,
+  type TalkStarterPlan,
 } from '../../shared/types';
 import { BiblicalEnvironment } from '../components/BiblicalEnvironment';
 import type { LegalDocType } from '../components/LegalModal';
@@ -32,6 +32,7 @@ import {
   TopBrandBar,
   type StorybookIconName,
 } from '../components/SanctuaryThemeKit';
+import { cacheStarterPlan, readStarterPlan, talkStarters } from '../utils/talkStarters';
 import { api, ApiError } from '../services/api';
 import { signInWithGoogle } from '../services/googleAuth';
 import {
@@ -161,8 +162,34 @@ export function AuthFlowScreen({
   const usingSupabase = isSupabaseClientConfigured();
   const gardenEnv = ENVIRONMENTS[0];
 
+  const authDisabled = busy || googleBusy || !acceptedTerms;
+  const termsAgreement = (
+    <div className="flex min-h-11 items-center justify-center rounded-2xl border border-[#D8C9A4] bg-[#FFFDF7]/80 px-2 py-1 text-left text-[13px] leading-snug text-[#2B2418]">
+      <input
+        id="auth-terms"
+        type="checkbox"
+        required
+        autoComplete="off"
+        aria-labelledby="auth-terms-text"
+        checked={acceptedTerms}
+        disabled={busy || googleBusy}
+        onChange={(e) => setAcceptedTerms(e.target.checked)}
+        className="ml-1 h-5 w-5 shrink-0 cursor-pointer accent-[#425631]"
+      />
+      <span id="auth-terms-text" className="pl-2.5">
+        <label htmlFor="auth-terms" className="cursor-pointer py-2">I agree to the </label>
+        <button type="button" onClick={() => onOpenLegal('terms')} className="font-bold underline underline-offset-2">
+          Terms of Use
+        </button>{' '}and{' '}
+        <button type="button" onClick={() => onOpenLegal('privacy')} className="font-bold underline underline-offset-2">
+          Privacy Policy
+        </button>
+      </span>
+    </div>
+  );
+
   const handleGoogleSignIn = async () => {
-    if (busy || googleBusy) return;
+    if (authDisabled) return;
     setError(null);
     onClearExternalError?.();
     setInfo(null);
@@ -189,7 +216,7 @@ export function AuthFlowScreen({
     return (
       <button
         type="button"
-        disabled={busy || googleBusy}
+        disabled={authDisabled}
         onClick={() => void handleGoogleSignIn()}
         className="flex h-12 w-full items-center justify-center gap-3 rounded-full border border-[#C8BC9B] bg-[#FFFDF7] px-5 text-sm font-bold text-[#1D1810] shadow-[0_2px_10px_rgba(48,39,19,0.08)] transition-all hover:border-[#D89A2B] hover:bg-[#FFF9EB] active:scale-[0.99] disabled:opacity-60"
       >
@@ -218,6 +245,7 @@ export function AuthFlowScreen({
 
   const handleSignIn = async (e: FormEvent) => {
     e.preventDefault();
+    if (authDisabled) return;
     setError(null);
     setInfo(null);
     setBusy(true);
@@ -251,6 +279,7 @@ export function AuthFlowScreen({
 
   const handleSignUp = async (e: FormEvent) => {
     e.preventDefault();
+    if (authDisabled) return;
     setError(null);
     setInfo(null);
 
@@ -264,10 +293,6 @@ export function AuthFlowScreen({
     }
     if (password !== confirmPassword) {
       setError('Passwords do not match.');
-      return;
-    }
-    if (!acceptedTerms) {
-      setError('Please agree to the Terms of Use and Privacy Policy to continue.');
       return;
     }
     setBusy(true);
@@ -335,6 +360,7 @@ export function AuthFlowScreen({
   };
 
   const handleTesterEntry = async () => {
+    if (authDisabled) return;
     setError(null);
     setBusy(true);
     try {
@@ -348,6 +374,7 @@ export function AuthFlowScreen({
   };
 
   const handleDemoLogin = async (demoEmail: 'alex@example.com' | 'sam@example.com') => {
+    if (authDisabled) return;
     setError(null);
     setBusy(true);
     try {
@@ -415,6 +442,7 @@ export function AuthFlowScreen({
 
   const handleVerifySubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (authDisabled) return;
     setError(null);
     setBusy(true);
     try {
@@ -510,6 +538,7 @@ export function AuthFlowScreen({
                     I have an account
                   </button>
 
+                  {termsAgreement}
                   {usingSupabase && (
                     <div className="space-y-2.5 pt-0.5">
                       <div className="flex items-center gap-3 px-2">
@@ -537,7 +566,7 @@ export function AuthFlowScreen({
                   <div className="border-t border-[#D8C9A4] pt-3.5">
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={authDisabled}
                       onClick={handleTesterEntry}
                       className="parchment-tile flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl px-4 py-2 text-left disabled:opacity-60"
                     >
@@ -567,7 +596,7 @@ export function AuthFlowScreen({
                     <div className="mt-2 grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        disabled={busy}
+                        disabled={authDisabled}
                         onClick={() => handleDemoLogin('alex@example.com')}
                         className="parchment-tile flex min-h-[46px] flex-col justify-center rounded-2xl px-3 py-1.5 text-left"
                       >
@@ -576,7 +605,7 @@ export function AuthFlowScreen({
                       </button>
                       <button
                         type="button"
-                        disabled={busy}
+                        disabled={authDisabled}
                         onClick={() => handleDemoLogin('sam@example.com')}
                         className="parchment-tile flex min-h-[46px] flex-col justify-center rounded-2xl px-3 py-1.5 text-left"
                       >
@@ -613,6 +642,7 @@ export function AuthFlowScreen({
                   </div>
                 )}
 
+                {termsAgreement}
                 {usingSupabase && (
                   <div className="space-y-3">
                     {renderGoogleButton('Continue with Google')}
@@ -697,7 +727,7 @@ export function AuthFlowScreen({
 
                 <button
                   type="submit"
-                  disabled={busy}
+                  disabled={authDisabled}
                   className="btn-gold-gloss flex h-13 w-full items-center justify-center gap-2 rounded-full text-base font-bold disabled:opacity-60"
                 >
                   <span>{busy ? 'Signing in...' : 'Sign in'}</span>
@@ -738,6 +768,7 @@ export function AuthFlowScreen({
                   </div>
                 )}
 
+                {termsAgreement}
                 {usingSupabase && (
                   <div className="space-y-2.5">
                     {renderGoogleButton('Continue with Google')}
@@ -821,38 +852,11 @@ export function AuthFlowScreen({
                       className="parchment-input h-12 w-full rounded-full pl-11 pr-4 text-sm"
                     />
                   </div>
-
-                  <label className="flex min-h-[42px] cursor-pointer items-center justify-center gap-2.5 pt-0.5 text-xs text-[#2B2418]">
-                    <input
-                      type="checkbox"
-                      checked={acceptedTerms}
-                      onChange={(e) => setAcceptedTerms(e.target.checked)}
-                      className="h-5 w-5 shrink-0 rounded border-[#6B6349] accent-[#D99216]"
-                    />
-                    <span>
-                      I agree to the{' '}
-                      <button
-                        type="button"
-                        onClick={() => onOpenLegal('terms')}
-                        className="font-semibold underline underline-offset-2"
-                      >
-                        Terms
-                      </button>{' '}
-                      &amp;{' '}
-                      <button
-                        type="button"
-                        onClick={() => onOpenLegal('privacy')}
-                        className="font-semibold underline underline-offset-2"
-                      >
-                        Privacy Policy
-                      </button>
-                    </span>
-                  </label>
                 </div>
 
                 <button
                   type="submit"
-                  disabled={busy}
+                  disabled={authDisabled}
                   className="btn-gold-gloss flex h-13 w-full items-center justify-center gap-2 rounded-full text-base font-bold disabled:opacity-60"
                 >
                   <span>{busy ? 'Creating account...' : 'Create account'}</span>
@@ -1023,6 +1027,7 @@ export function AuthFlowScreen({
                       {error}
                     </div>
                   )}
+                  {termsAgreement}
                   <input
                     type="text"
                     required
@@ -1034,7 +1039,7 @@ export function AuthFlowScreen({
                   />
                   <button
                     type="submit"
-                    disabled={busy}
+                    disabled={authDisabled}
                     className="btn-gold-gloss h-12 w-full rounded-full text-sm font-bold"
                   >
                     {busy ? 'Verifying...' : 'Verify email'}
@@ -1051,8 +1056,8 @@ export function AuthFlowScreen({
             )}
           </ParchmentSheet>
 
-          {/* Crisp white Terms | Privacy footer over olive grounding scrim */}
-          <div hidden={view === 'signup'} className="mt-2 flex items-center justify-center gap-3 rounded-full bg-[#171C17]/80 px-3 text-xs font-medium text-white">
+          {/* Recovery screens have no agreement checkbox. */}
+          <div hidden={view !== 'forgot' && !(view === 'verify' && usingSupabase)} className="mt-2 flex items-center justify-center gap-3 rounded-full bg-[#171C17]/80 px-3 text-xs font-medium text-white">
             <button
               type="button"
               onClick={() => onOpenLegal('terms')}
@@ -1077,6 +1082,103 @@ export function AuthFlowScreen({
   );
 }
 
+const ACTIVITIES = [
+  { id: 'prayer', title: 'Pray together', icon: 'praying_hands' },
+  { id: 'verse', title: 'Explore a Bible verse', icon: 'bible_glow' },
+  { id: 'reflection', title: 'Reflect on my day', icon: 'heart' },
+] as const;
+
+const TIMES = [
+  { id: 'morning', title: 'First thing in the morning', icon: 'sunrise_cross' },
+  { id: 'day', title: 'During a midday break', icon: 'mountains_sun' },
+  { id: 'night', title: 'Before bed', icon: 'cairn_stones' },
+  { id: 'anytime', title: 'Whenever I have time', icon: 'dove' },
+] as const;
+
+function AnswerGrid({ options, value, onChoose }: {
+  options: Array<{ value: string; label?: string; icon: StorybookIconName }>;
+  value: string;
+  onChoose: (value: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+      {options.map((opt) => {
+        const selected = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChoose(opt.value)}
+            aria-pressed={selected}
+            className={`flex min-h-20 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-1.5 text-center ${selected ? 'parchment-tile-selected' : 'parchment-tile'}`}
+          >
+            <span className="grid w-full grid-cols-[20px_1fr_20px] items-center justify-items-center" aria-hidden="true">
+              <StorybookIcon name={opt.icon} className="col-start-2 h-7 w-7" />
+              {selected && (
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#80500B] text-white">
+                  <Check className="h-3.5 w-3.5 stroke-[3]" />
+                </span>
+              )}
+            </span>
+            <span className="max-w-full text-[13px] font-bold leading-tight text-balance text-[#1D1810] [overflow-wrap:anywhere]">
+              {opt.label ?? opt.value}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function StarterQuestion<T extends string>({ title, subtitle, options, value, onChoose, onNext }: {
+  title: string;
+  subtitle: string;
+  options: ReadonlyArray<{ id: T; title: string; icon: StorybookIconName }>;
+  value: T | undefined;
+  onChoose: (answer: T) => void;
+  onNext: () => void;
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="px-2 text-center">
+        <h1 className="font-serif text-[28px] font-bold leading-[1.14] text-[#1D1810]">{title}</h1>
+        <GoldFlourish className="mt-2 w-36" />
+        <p className="mt-2 text-sm text-[#3E3628]">{subtitle}</p>
+      </div>
+      <div className="space-y-2">
+        {options.map((opt) => {
+          const selected = opt.id === value;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onChoose(opt.id)}
+              aria-pressed={selected}
+              className={`flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-sm font-bold ${selected ? 'parchment-tile-selected' : 'parchment-tile'}`}
+            >
+              <StorybookIcon name={opt.icon} className="h-8 w-8 shrink-0" />
+              <span className="flex-1">{opt.title}</span>
+              <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-[#80500B] bg-[#80500B] text-white' : 'border-[#8C8365]'}`}>
+                {selected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        disabled={!value}
+        onClick={onNext}
+        className="btn-gold-gloss flex h-13 w-full items-center justify-center gap-2 rounded-full text-base font-bold disabled:opacity-50"
+      >
+        Continue <ArrowRight className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
+
+const SUMMARY_STEP = 6;
+
 export function OnboardingScreens({
   user,
   onCompleted,
@@ -1084,13 +1186,17 @@ export function OnboardingScreens({
   user: PublicUser;
   onCompleted: (updatedUser: PublicUser) => void;
 }) {
-  const [step, setStep] = useScreenState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useScreenState(1);
   useScreenScroll(step);
   const [goal, setGoal] = useState(user.onboarding.goal || 'Understand the Bible better');
   const [friction, setFriction] = useState(user.onboarding.friction || 'Stress and uncertainty');
   const [guidanceStyle, setGuidanceStyle] = useState<GuidanceStyle>(
     user.onboarding.guidanceStyle || 'teacher'
   );
+  const [savedPlan] = useState(() => readStarterPlan(user));
+  const [activity, setActivity] = useState(savedPlan?.activity);
+  const [time, setTime] = useState(savedPlan?.time);
+  const starterPlan: TalkStarterPlan | undefined = activity && time ? { activity, time } : undefined;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1113,10 +1219,15 @@ export function OnboardingScreens({
       : step === 2
         ? "You don't need to have everything figured out."
         : step === 4
-          ? "I'm ready to walk through Scripture with you."
-          : null;
+          ? "We can start with something simple."
+          : step === 5
+            ? "Even a few quiet minutes count."
+            : step === SUMMARY_STEP
+              ? "Your first conversation is ready when you are."
+              : null;
 
   const handleComplete = async () => {
+    if (!starterPlan || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -1124,9 +1235,11 @@ export function OnboardingScreens({
         goal: goal || 'Understand the Bible better',
         friction: friction || 'Stress and uncertainty',
         guidanceStyle,
+        starterPlan,
         planReady: true,
         completed: true,
       });
+      cacheStarterPlan(res.user, starterPlan);
       onCompleted(res.user);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to save your preferences.');
@@ -1151,7 +1264,11 @@ export function OnboardingScreens({
               step > 1 ? (
                 <button
                   type="button"
-                  onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3 | 4) : 1))}
+                  disabled={saving}
+                  onClick={() => {
+                    setError(null);
+                    setStep(step - 1);
+                  }}
                   aria-label="Previous step"
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#1E2618]/65 text-white backdrop-blur-sm hover:bg-[#1E2618]/85"
                 >
@@ -1161,13 +1278,12 @@ export function OnboardingScreens({
             }
           />
 
-          {/* Step progress pill + 4 sunlit dots */}
           <div className="flex items-center justify-center gap-2">
             <span className="inline-flex items-center rounded-full bg-[#FCF4E1]/95 px-4 py-1 text-xs font-bold text-[#1D1810] shadow-sm">
-              Step {step} of 4
+              Step {step} of {SUMMARY_STEP}
             </span>
             <div className="flex items-center gap-2" aria-hidden="true">
-              {[1, 2, 3, 4].map((n) => (
+              {Array.from({ length: SUMMARY_STEP }, (_, i) => i + 1).map((n) => (
                 <span
                   key={n}
                   className={`h-2.5 w-2.5 rounded-full transition-all ${
@@ -1221,32 +1337,7 @@ export function OnboardingScreens({
                   <p className="mt-2 text-sm text-[#3E3628]">Choose your main spiritual goal.</p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
-                  {GOAL_OPTIONS.map((opt) => {
-                    const selected = goal === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setGoal(opt.value)}
-                        aria-pressed={selected}
-                        className={`relative flex min-h-[66px] items-center gap-1.5 rounded-2xl px-2 py-2 max-[360px]:flex-col sm:gap-2.5 sm:px-3 text-left transition-all ${
-                          selected ? 'parchment-tile-selected' : 'parchment-tile'
-                        }`}
-                      >
-                        <StorybookIcon name={opt.icon} className="h-7 w-7 shrink-0 sm:h-9 sm:w-9" />
-                        <span className="text-[13px] font-bold leading-snug text-[#1D1810]">
-                          {opt.label}
-                        </span>
-                        {selected && (
-                          <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#D99216] text-white shadow">
-                            <Check className="h-3 w-3 stroke-[3]" />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+                <AnswerGrid options={GOAL_OPTIONS} value={goal} onChoose={setGoal} />
 
                 <button
                   type="button"
@@ -1273,32 +1364,7 @@ export function OnboardingScreens({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
-                  {FRICTION_OPTIONS.map((opt) => {
-                    const selected = friction === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setFriction(opt.value)}
-                        aria-pressed={selected}
-                        className={`relative flex min-h-[66px] items-center gap-1.5 rounded-2xl px-2 py-2 max-[360px]:flex-col sm:gap-2.5 sm:px-3 text-left transition-all ${
-                          selected ? 'parchment-tile-selected' : 'parchment-tile'
-                        }`}
-                      >
-                        <StorybookIcon name={opt.icon} className="h-7 w-7 shrink-0 sm:h-9 sm:w-9" />
-                        <span className="text-[12px] font-bold leading-snug text-[#1D1810]">
-                          {opt.value}
-                        </span>
-                        {selected && (
-                          <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#D99216] text-white shadow">
-                            <Check className="h-3 w-3 stroke-[3]" />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+                <AnswerGrid options={FRICTION_OPTIONS} value={friction} onChoose={setFriction} />
 
                 <button
                   type="button"
@@ -1388,20 +1454,41 @@ export function OnboardingScreens({
               </div>
             )}
 
-            {/* STEP 4: Your Journey Begins */}
             {step === 4 && (
-              <div className="space-y-5">
+              <StarterQuestion
+                title="What would you like to try first?"
+                subtitle="Choose how to start your first conversation."
+                options={ACTIVITIES}
+                value={activity}
+                onChoose={setActivity}
+                onNext={() => setStep(5)}
+              />
+            )}
+
+            {step === 5 && (
+              <StarterQuestion
+                title="When is your quiet time?"
+                subtitle="We'll suggest a prompt that fits your day."
+                options={TIMES}
+                value={time}
+                onChoose={setTime}
+                onNext={() => setStep(SUMMARY_STEP)}
+              />
+            )}
+
+            {step === SUMMARY_STEP && starterPlan && (
+              <div className="space-y-3">
                 <div className="px-2 text-center sm:px-4">
                   <h1 className="font-serif text-[30px] font-bold leading-tight text-[#1D1810]">
-                    Your journey begins
+                    Your personal plan
                   </h1>
                   <GoldFlourish className="mt-2 w-36" />
-                  <p className="mt-2 text-sm text-[#3E3628]">Here&apos;s your personalized setup.</p>
+                  <p className="mt-2 text-sm text-[#3E3628]">Here’s how we’ll begin.</p>
                 </div>
 
                 <div className="overflow-hidden rounded-2xl border border-[#8E8765] bg-[#FFFDF7]">
                   <div className="divide-y divide-[#E4D8BA] text-sm">
-                    <div className="flex items-center gap-3 px-3.5 py-3">
+                    <div className="flex items-center gap-3 px-3 py-2">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FBE7B5]">
                         <StorybookIcon name="target" className="h-6 w-6" />
                       </div>
@@ -1412,7 +1499,7 @@ export function OnboardingScreens({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 px-3.5 py-3">
+                    <div className="flex items-center gap-3 px-3 py-2">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FBE7B5]">
                         <Sparkles className="h-5 w-5 text-[#8C5B14]" />
                       </div>
@@ -1423,7 +1510,7 @@ export function OnboardingScreens({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 px-3.5 py-3">
+                    <div className="flex items-center gap-3 px-3 py-2">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FBE7B5]">
                         <StorybookIcon name="graduation" className="h-6 w-6" />
                       </div>
@@ -1433,20 +1520,17 @@ export function OnboardingScreens({
                         <span className="text-[#3E3628]">{getGuidanceStyleLabel(guidanceStyle)}</span>
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-3 px-3.5 py-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FBE7B5]">
-                        <Layers className="h-5 w-5 text-[#8C5B14]" />
-                      </div>
-                      <span className="h-5 w-px bg-[#D8C9A4]" aria-hidden="true" />
-                      <div className="min-w-0 flex-1 text-xs leading-relaxed">
-                        <span className="font-bold text-[#1D1810]">Features: </span>
-                        <span className="text-[#3E3628]">
-                          Live voice conversations · Guided study · Prayer · Spiritual journal
-                        </span>
-                      </div>
-                    </div>
                   </div>
+                </div>
+
+                <div className="rounded-2xl border border-[#C6AB68] bg-[#FFF5D6] px-4 py-3 text-center">
+                  <p className="text-xs font-bold text-[#684712]">
+                    {ACTIVITIES.find((item) => item.id === activity)?.title} · {TIMES.find((item) => item.id === time)?.title}
+                  </p>
+                  <p className="mt-1 font-serif text-[17px] font-bold text-[#302616]">
+                    “{talkStarters(starterPlan)[0]}”
+                  </p>
+                  <p className="mt-1 text-xs text-[#554930]">Your first suggested prompt in Talk</p>
                 </div>
 
                 <button

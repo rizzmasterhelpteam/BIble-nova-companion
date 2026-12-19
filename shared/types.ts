@@ -132,11 +132,26 @@ export interface UserPreferences {
   saveSpiritualJournal: boolean;
 }
 
+export interface TalkStarterPlan {
+  activity: 'prayer' | 'verse' | 'reflection';
+  time: 'morning' | 'day' | 'night' | 'anytime';
+}
+
+export function parseTalkStarterPlan(raw: unknown): TalkStarterPlan | undefined {
+  if (!raw || typeof raw !== 'object') return;
+  const { activity, time } = raw as Partial<TalkStarterPlan>;
+  if (
+    (activity === 'prayer' || activity === 'verse' || activity === 'reflection') &&
+    (time === 'morning' || time === 'day' || time === 'night' || time === 'anytime')
+  ) return { activity, time };
+}
+
 export interface OnboardingState {
   completed: boolean;
   goal: string;
   friction: string;
   guidanceStyle: GuidanceStyle;
+  starterPlan?: TalkStarterPlan;
   planReady: boolean;
 }
 

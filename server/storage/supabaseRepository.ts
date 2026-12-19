@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient, type User as SupabaseAuthUser } from
 import {
   DEFAULT_USER_PREFERENCES,
   normalizeGuidanceStyle,
+  parseTalkStarterPlan,
   type JournalEntry,
   type OnboardingState,
   type SubscriptionRecord,
@@ -77,6 +78,7 @@ function rowToStoredUser(row: ProfileRow, hasPassword?: boolean): StoredUser {
       goal: row.onboarding?.goal || '',
       friction: row.onboarding?.friction || '',
       guidanceStyle: normalizeGuidanceStyle(row.onboarding?.guidanceStyle),
+      starterPlan: parseTalkStarterPlan(row.onboarding?.starterPlan),
       planReady: Boolean(row.onboarding?.planReady),
     },
     preferences: {

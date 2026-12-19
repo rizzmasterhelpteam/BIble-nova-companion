@@ -1,6 +1,6 @@
 import { changeScreen, useScreenState } from '../hooks/useScreenState';
 import { useScreenScroll } from '../hooks/useScreenScroll';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -39,6 +39,7 @@ import { AudioWaveform } from '../components/AudioWaveform';
 import { BiblicalEnvironment } from '../components/BiblicalEnvironment';
 import { MentorCaptions } from '../components/MentorCaptions';
 import { appendTranscript } from '../utils/mentorCaptions';
+import { readStarterPlan, talkStarters } from '../utils/talkStarters';
 import { MentorAvatar } from '../components/MentorAvatar';
 import {
   GoldFlourish,
@@ -100,12 +101,6 @@ const HOME_MENTOR_BLESSINGS: Array<{ text: string; action: MentorAction }> = [
   { text: 'Take a calm breath. There is no rush here.', action: 'compassionate' },
 ];
 
-const QUICK_TALK_STARTERS = [
-  'Help me find peace for today',
-  'Walk me through Psalm 23',
-  'Pray with me for strength',
-];
-
 export function MentorScreens({
   user,
   environment,
@@ -126,6 +121,7 @@ export function MentorScreens({
   onActiveOverlayChange: (immersive: boolean) => void;
 }) {
   const [phase, setCurrentPhase] = useState<TalkPhase>('home');
+  const starters = useMemo(() => talkStarters(readStarterPlan(user)), [user]);
   const setPhase = useCallback((next: TalkPhase) => {
     changeScreen(() => {
       setCurrentPhase(next);
@@ -1207,7 +1203,7 @@ export function MentorScreens({
                     {inputMode === 'keyboard' ? 'Choose a prompt or write a message' : 'Choose a prompt or speak aloud'}
                   </div>
                   <div className="flex flex-wrap justify-center gap-2">
-                    {QUICK_TALK_STARTERS.map((starter) => (
+                    {starters.map((starter) => (
                       <button
                         key={starter}
                         type="button"

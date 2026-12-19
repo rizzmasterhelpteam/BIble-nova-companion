@@ -9,6 +9,7 @@ import {
   selectMentorActionForTurn,
   smoothAudioLevel,
   type AudioSmootherState,
+  type PublicUser,
   type SubscriptionRecord,
 } from '../../shared/types.js';
 import { validateMentorTurnOutput } from '../ai/geminiService.js';
@@ -381,6 +382,33 @@ describe('4. Full-Stack Auth, CSRF, Paywall 402, Journals & Account Lifecycle', 
     });
     assert.equal(capPreflight.status, 204);
     assert.equal(capPreflight.headers.get('access-control-allow-origin'), 'https://localhost');
+  });
+
+  it('keeps the onboarding prompt across logins and older clients without granting Premium', async () => {
+    const credentials = { email: 'onboarding@example.com', password: 'Onboarding2026!' };
+    const signup = await apiFetch(srv.baseUrl, '/api/auth/signup', {
+      method: 'POST',
+      body: { ...credentials, name: 'Sam', acceptedTerms: true },
+    });
+    assert.equal(signup.status, 201);
+    const starterPlan = { activity: 'verse', time: 'night' };
+    const answers = { guidanceStyle: 'gentle', completed: true, planReady: true };
+    for (const body of [{ ...answers, starterPlan }, answers]) {
+      const saved = await apiFetch(srv.baseUrl, '/api/account/onboarding', {
+        method: 'PUT', cookie: signup.cookie, body,
+      });
+      assert.equal(saved.status, 200);
+      assert.deepEqual((saved.json.user as PublicUser).onboarding.starterPlan, starterPlan);
+    }
+    await apiFetch(srv.baseUrl, '/api/auth/signout', { method: 'POST', cookie: signup.cookie });
+    const login = await apiFetch(srv.baseUrl, '/api/auth/signin', {
+      method: 'POST', body: credentials,
+    });
+    assert.equal(login.status, 200);
+    const session = await apiFetch(srv.baseUrl, '/api/auth/session', { cookie: login.cookie });
+    const user = session.json.user as PublicUser;
+    assert.deepEqual(user.onboarding.starterPlan, starterPlan);
+    assert.equal(user.entitlement.active, false);
   });
 
   it('supports signup, email verification, non-enumerating password reset, session cookie persistence, and signout revocation', async () => {
