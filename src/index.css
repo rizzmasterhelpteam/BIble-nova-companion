@@ -552,8 +552,14 @@ body::after {
 }
 
 .plan-mentor {
-  width: min(40%, 18dvh, 180px);
+  width: min(56%, clamp(80px, calc(75dvh - 470px), 222px));
   flex-shrink: 0;
+}
+
+@media (max-height: 670px) {
+  .plan-mentor {
+    display: none;
+  }
 }
 
 .step-mentor {

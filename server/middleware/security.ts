@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { AuthService, extractSessionToken } from '../auth/authService.js';
-import { hasActiveEntitlement, isProductionEnv } from '../billing/entitlement.js';
+import { resolveEntitlement, isProductionEnv } from '../billing/entitlement.js';
 import type { StoreRepository, StoredUser } from '../storage/repository.js';
 
 declare global {
@@ -89,23 +89,22 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   next();
 }
 
-export function requireActiveSubscription(req: Request, res: Response, next: NextFunction): void {
-  if (!req.currentUser) {
-    res.status(401).json({
-      error: 'AUTH_REQUIRED',
-      message: 'Please sign in to continue.',
-    });
-    return;
-  }
-  if (!hasActiveEntitlement(req.currentUser.subscription)) {
-    res.status(402).json({
-      error: 'SUBSCRIPTION_REQUIRED',
-      message: 'An active Bible Voice subscription is required for live voice and AI guidance.',
-      subscriptionStatus: req.currentUser.subscription.status,
-    });
-    return;
-  }
-  next();
+export function createSubscriptionGuard(repo: StoreRepository) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const user = req.currentUser;
+    if (!user) {
+      res.status(401).json({ error: 'AUTH_REQUIRED', message: 'Please sign in to continue.' });
+      return;
+    }
+    void resolveEntitlement(repo, user).then(({ active }) => {
+      if (active) return next();
+      res.status(402).json({
+        error: 'SUBSCRIPTION_REQUIRED',
+        message: 'An active Bible Voice subscription is required for live voice and AI guidance.',
+        subscriptionStatus: user.subscription.status,
+      });
+    }).catch(next);
+  };
 }
 
 export function apiCorsMiddleware(req: Request, res: Response, next: NextFunction): void {

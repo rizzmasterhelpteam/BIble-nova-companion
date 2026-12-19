@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { StoredUser, StoreRepository } from '../storage/repository.js';
 import type {
   EntitlementSummary,
   SubscriptionPlanId,
@@ -128,6 +129,12 @@ export function hasActiveEntitlement(
   nowMs: number = Date.now()
 ): boolean {
   if (!subscription) return false;
+  // A stored testing pass must never authorize production access.
+  if (isProductionEnv()) {
+    if (subscription.source !== 'google_play') return false;
+    const end = subscription.status === 'grace_period' ? subscription.graceEndsAt : subscription.expiresAt;
+    if (!end || !Number.isFinite(Date.parse(end))) return false;
+  }
 
   switch (subscription.status) {
     case 'active': {
@@ -173,6 +180,20 @@ export function getEntitlementSummary(
   };
 }
 
+// Resolve the administrator grant separately so it never becomes a stored
+// subscription, masks an active Play renewal, or survives removal from the list.
+export async function resolveEntitlement(
+  repo: StoreRepository, user: StoredUser, nowMs: number = Date.now()
+): Promise<EntitlementSummary> {
+  const summary = getEntitlementSummary(user.subscription, nowMs);
+  if (summary.active && summary.source === 'google_play') return summary;
+  if (!(await repo.isPremiumTestAccount?.(user.id))) return summary;
+  return {
+    ...summary, active: true, unlimited: true, status: 'active', source: 'permanent',
+    planId: null, expiresAt: null, graceEndsAt: null,
+  };
+}
+
 export function getBillingCatalog(testingAccessEnabled: boolean = false): {
   products: BillingProduct[];
   defaultProductId: SubscriptionPlanId;
@@ -186,7 +207,7 @@ export function getBillingCatalog(testingAccessEnabled: boolean = false): {
     defaultProductId: 'biblenova',
     googlePlayConfigured,
     devSimulatorEnabled: isDevBillingSimulatorEnabled(),
-    testingAccessEnabled,
+    testingAccessEnabled: !isProductionEnv() && testingAccessEnabled,
     products: [
       {
         productId: 'biblenova',

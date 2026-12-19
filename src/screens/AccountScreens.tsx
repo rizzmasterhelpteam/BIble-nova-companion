@@ -147,6 +147,7 @@ export function AccountScreens({
   onOpenLegal,
   onSelectEnvironment,
   onJournalCleared,
+  onViewSavedJournal,
 }: {
   user: PublicUser;
   initialSection?: AccountSection;
@@ -157,6 +158,7 @@ export function AccountScreens({
   onOpenLegal: (doc: LegalDocType) => void;
   onSelectEnvironment: (envId: EnvironmentId, autoDayNight: boolean) => void;
   onJournalCleared: () => void;
+  onViewSavedJournal?: () => void;
 }) {
   const [section, setSection] = useScreenState<AccountSection>(initialSection);
   useScreenScroll(section);
@@ -207,6 +209,7 @@ export function AccountScreens({
   }, [user]);
 
   useLayoutEffect(() => {
+    if (initialSection === 'privacy' && onViewSavedJournal) return;
     void api
       .getTranslations()
       .then((res) => setTranslations(res.translations))
@@ -214,7 +217,7 @@ export function AccountScreens({
     void BillingService.loadCatalog()
       .then((c) => setCatalog(c))
       .catch(() => {});
-  }, []);
+  }, [initialSection, Boolean(onViewSavedJournal)]);
 
   const clearFeedback = () => {
     setNotice(null);
@@ -433,7 +436,8 @@ export function AccountScreens({
       item.a.toLowerCase().includes(faqQuery.toLowerCase())
   );
 
-  const subscriptionShort = user.entitlement.active
+  const permanentPremium = user.entitlement.active && user.entitlement.source === 'permanent';
+  const subscriptionShort = permanentPremium ? 'Permanent Premium' : user.entitlement.active
     ? `${getPlanDisplayLabel(user.entitlement.planId)} · Active`
     : user.entitlement.status === 'none'
       ? 'Not subscribed'
@@ -689,12 +693,13 @@ export function AccountScreens({
         type="button"
         onClick={() => {
           clearFeedback();
-          setSection('menu');
+          if (onViewSavedJournal) onOpenPaywall();
+          else setSection('menu');
         }}
         className="inline-flex h-10 w-fit items-center gap-1.5 rounded-full border border-[#F8E2A8]/50 bg-[#2A331C]/75 px-4 text-xs font-bold text-[#FFFDF7] shadow-md backdrop-blur-md hover:bg-[#2A331C]/95"
       >
         <ArrowLeft className="h-4 w-4" />
-        <span>Back to You</span>
+        <span>{onViewSavedJournal ? 'Back to plans' : 'Back to You'}</span>
       </button>
 
       {notice && (
@@ -1280,6 +1285,19 @@ export function AccountScreens({
               </p>
             </div>
 
+            {onViewSavedJournal && (
+              <div className="space-y-2 text-center">
+                <p className="text-sm font-semibold">{user.email}</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button className="btn-cream-outline h-11 rounded-full px-4 text-sm font-bold" onClick={onViewSavedJournal}>
+                    Saved journal
+                  </button>
+                  <button className="btn-cream-outline h-11 rounded-full px-4 text-sm font-bold" onClick={handleSignOut}>
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="space-y-2.5">
               <label className="parchment-tile flex min-h-[60px] cursor-pointer items-center justify-between gap-3 rounded-2xl px-3 py-2 sm:px-4 sm:py-3">
                 <div>
@@ -1456,13 +1474,13 @@ export function AccountScreens({
                 <h1 className="font-serif text-2xl font-bold text-[#1D1810]">Your Subscription</h1>
                 <p className="mt-1 text-sm font-bold text-[#216D32]">{subscriptionShort}</p>
               </div>
-              <button
+              {!permanentPremium && <button
                 type="button"
                 onClick={onOpenPaywall}
                 className="btn-gold-gloss h-11 rounded-full px-5 text-sm font-bold"
               >
                 {user.entitlement.active ? 'View plans' : 'Subscribe'}
-              </button>
+              </button>}
             </div>
 
             <dl className="grid grid-cols-1 gap-3 rounded-2xl border border-[#D8C69E] bg-[#FFFDF7] p-4 text-sm sm:grid-cols-2">
@@ -1477,13 +1495,14 @@ export function AccountScreens({
               <div>
                 <dt className="text-xs font-bold text-[#8C5B14]">Renewal / Expiry</dt>
                 <dd className="mt-0.5 font-semibold text-[#1D1810]">
-                  {user.entitlement.expiresAt
+                  {permanentPremium ? 'Never expires' : user.entitlement.expiresAt
                     ? new Date(user.entitlement.expiresAt).toLocaleDateString()
                     : 'No active renewal'}
                 </dd>
               </div>
             </dl>
 
+            {!permanentPremium && <>
             <p className="text-xs leading-relaxed text-[#5C4E38]">
               Billing and cancellations are managed securely through Google Play under Payments &amp; subscriptions.
             </p>
@@ -1509,6 +1528,7 @@ export function AccountScreens({
                 </button>
               )}
             </div>
+            </>}
 
             {catalog?.devSimulatorEnabled && (
               <div className="border-t border-[#D7C7A0] pt-4">

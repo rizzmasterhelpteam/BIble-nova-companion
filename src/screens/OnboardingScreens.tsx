@@ -139,7 +139,7 @@ export function AuthFlowScreen({
   onAuthenticated: (user: PublicUser, devVerifyToken?: string) => void;
   onOpenLegal: (doc: LegalDocType) => void;
 }) {
-  const [view, setView] = useScreenState<AuthView>('welcome');
+  const [view, setView] = useScreenState<AuthView>('signin');
   useScreenScroll(view);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -243,15 +243,6 @@ export function AuthFlowScreen({
       const res = await api.signIn({ email, password });
       onAuthenticated(res.user);
     } catch (err) {
-      if (testingAccessEnabled && !usingSupabase) {
-        try {
-          const fallback = await api.testerSignIn();
-          onAuthenticated(fallback.user);
-          return;
-        } catch {
-          // Fall through to error display
-        }
-      }
       setError(err instanceof ApiError ? err.message : 'Unable to sign in right now.');
     } finally {
       setBusy(false);
@@ -262,11 +253,6 @@ export function AuthFlowScreen({
     e.preventDefault();
     setError(null);
     setInfo(null);
-
-    if (testingAccessEnabled && !usingSupabase && (!email.trim() || !password)) {
-      await handleTesterEntry();
-      return;
-    }
 
     if (name.trim().length < 2) {
       setError('Please enter your name (at least 2 characters).');
@@ -456,15 +442,15 @@ export function AuthFlowScreen({
       <div className="pt-safe pb-safe relative z-10 mx-auto flex min-h-dvh w-full max-w-[460px] flex-col justify-between px-4 py-4 sm:max-w-[500px] sm:py-6">
         <TopBrandBar
           leftSlot={
-            view !== 'welcome' ? (
+            view !== 'welcome' && (view !== 'signin' || testingAccessEnabled || devFeaturesEnabled) ? (
               <button
                 type="button"
                 onClick={() => {
-                  setView('welcome');
+                  setView(view === 'signin' ? 'welcome' : 'signin');
                   setError(null);
                   setInfo(null);
                 }}
-                aria-label="Back to welcome"
+                aria-label={view === 'signin' ? 'Back to welcome' : 'Back to sign in'}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#1E2618]/65 text-white backdrop-blur-sm hover:bg-[#1E2618]/85"
               >
                 <ArrowLeft className="h-5 w-5" />
@@ -606,10 +592,10 @@ export function AuthFlowScreen({
             {view === 'signin' && (
               <form onSubmit={handleSignIn} className="space-y-2.5 sm:space-y-4">
                 <div className="px-2 text-center sm:px-4">
-                  <h1 className="font-serif text-3xl font-bold text-[#1D1810]">Welcome back</h1>
+                  <h1 className="font-serif text-3xl font-bold text-[#1D1810]">Welcome</h1>
                   <GoldFlourish className="mt-1.5 w-32" />
                   <p className="mt-2 text-sm text-[#3E3628]">
-                    Sign in to continue your faith journey.
+                    Sign in or create an account to get started.
                   </p>
                 </div>
 
@@ -645,14 +631,12 @@ export function AuthFlowScreen({
                     <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B6349]" />
                     <input
                       id="signin-email"
-                      type={testingAccessEnabled ? 'text' : 'email'}
-                      required={!testingAccessEnabled}
+                      type="email"
+                      required
                       autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder={
-                        testingAccessEnabled ? 'Email (optional while testing)' : 'Email address'
-                      }
+                      placeholder="Email address"
                       aria-label="Email address"
                       className="parchment-input h-12 w-full rounded-full pl-11 pr-4 text-sm"
                     />
@@ -663,13 +647,11 @@ export function AuthFlowScreen({
                     <input
                       id="signin-password"
                       type={showPassword ? 'text' : 'password'}
-                      required={!testingAccessEnabled}
+                      required
                       autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder={
-                        testingAccessEnabled ? 'Password (optional while testing)' : 'Password'
-                      }
+                      placeholder="Password"
                       aria-label="Password"
                       className="parchment-input h-12 w-full rounded-full pl-11 pr-12 text-sm"
                     />
@@ -775,7 +757,7 @@ export function AuthFlowScreen({
                     <input
                       id="signup-name"
                       type="text"
-                      required={!testingAccessEnabled}
+                      required
                       autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
@@ -790,7 +772,7 @@ export function AuthFlowScreen({
                     <input
                       id="signup-email"
                       type="email"
-                      required={!testingAccessEnabled}
+                      required
                       autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -805,8 +787,8 @@ export function AuthFlowScreen({
                     <input
                       id="signup-password"
                       type={showPassword ? 'text' : 'password'}
-                      required={!testingAccessEnabled}
-                      minLength={testingAccessEnabled ? undefined : 8}
+                      required
+                      minLength={8}
                       autoComplete="new-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
@@ -829,8 +811,8 @@ export function AuthFlowScreen({
                     <input
                       id="signup-confirm"
                       type={showPassword ? 'text' : 'password'}
-                      required={!testingAccessEnabled}
-                      minLength={testingAccessEnabled ? undefined : 8}
+                      required
+                      minLength={8}
                       autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
@@ -1473,7 +1455,7 @@ export function OnboardingScreens({
                   onClick={() => void handleComplete()}
                   className="btn-gold-gloss flex h-13 w-full items-center justify-center gap-2 rounded-full text-base font-bold disabled:opacity-60"
                 >
-                  <span>{saving ? 'Preparing your sanctuary...' : 'Begin my journey'}</span>
+                  <span>{saving ? 'Saving your answers…' : user.entitlement.active ? 'Begin my journey' : 'See subscription plans'}</span>
                   <ArrowRight className="h-5 w-5" />
                 </button>
               </div>

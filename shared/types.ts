@@ -73,7 +73,7 @@ export interface EntitlementSummary {
   planId: SubscriptionPlanId | null;
   expiresAt: string | null;
   graceEndsAt: string | null;
-  source: 'google_play' | 'dev_simulator' | 'none';
+  source: SubscriptionRecord['source'] | 'permanent';
 }
 
 export interface ScriptureReference {

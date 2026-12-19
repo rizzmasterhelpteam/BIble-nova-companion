@@ -5,7 +5,7 @@ import {
   normalizeGuidanceStyle,
   type PublicUser,
 } from '../../shared/types.js';
-import { getEntitlementSummary } from '../billing/entitlement.js';
+import { resolveEntitlement } from '../billing/entitlement.js';
 import {
   hashPasswordWithScrypt,
   verifyPasswordWithScrypt,
@@ -26,7 +26,7 @@ export function hashToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
-export function toPublicUser(user: StoredUser, nowMs: number = Date.now()): PublicUser {
+export async function toPublicUser(repo: StoreRepository, user: StoredUser): Promise<PublicUser> {
   return {
     id: user.id,
     name: user.name,
@@ -43,7 +43,7 @@ export function toPublicUser(user: StoredUser, nowMs: number = Date.now()): Publ
       ...user.preferences,
       guidanceStyle: normalizeGuidanceStyle(user.preferences.guidanceStyle),
     },
-    entitlement: getEntitlementSummary(user.subscription, nowMs),
+    entitlement: await resolveEntitlement(repo, user),
   };
 }
 

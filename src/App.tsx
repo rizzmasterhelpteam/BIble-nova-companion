@@ -37,6 +37,7 @@ import { changeScreen, useScreenState } from './hooks/useScreenState';
 import { api } from './services/api';
 import { signOutGoogleNative } from './services/googleAuth';
 import { supabase } from './services/supabaseClient';
+import { entryScreen } from './utils/entryScreen';
 
 class SanctuaryErrorBoundary extends Component<
   { children: ReactNode },
@@ -80,7 +81,6 @@ type MainTab = 'talk' | 'study' | 'journal' | 'you';
 
 const UI_TAB_KEY = 'bnv_last_tab';
 const UI_PREFS_KEY = 'bnv_ui_prefs';
-const MANUAL_SIGNOUT_KEY = 'bnv_manual_signout';
 
 function loadSavedTab(): MainTab {
   try {
@@ -132,6 +132,9 @@ function AppContent() {
   const [devFeaturesEnabled, setDevFeaturesEnabled] = useState(false);
   const [testingAccessEnabled, setTestingAccessEnabled] = useState(false);
   const [user, setUser] = useState<PublicUser | null>(null);
+  const [freshLogin, setFreshLogin] = useState(false);
+  const [dataPage, setDataPage] = useScreenState<'privacy' | 'journal' | null>(null);
+  const entry = entryScreen(user, freshLogin, devFeaturesEnabled);
   const [authError, setAuthError] = useState<string | null>(null);
   const [devVerifyToken, setDevVerifyToken] = useState<string | null>(null);
 
@@ -154,6 +157,50 @@ function AppContent() {
 
   useScreenScroll(publicRoute);
   useEffect(preloadMentorSprites, []);
+
+  // A subscription can expire while the app is open or in the background.
+  const accountId = user?.id;
+  const validUntil = user?.entitlement.status === 'grace_period'
+    ? user.entitlement.graceEndsAt : user?.entitlement.expiresAt;
+  useEffect(() => {
+    if (entry !== 'main' || !accountId) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    const expires = Date.parse(validUntil || '');
+    const refresh = async () => {
+      try {
+        const session = await api.getSession();
+        if (cancelled) return;
+        const current = session.user;
+        if (!session.authenticated || !current) {
+          changeScreen(() => setUser(null));
+        } else if (current.id === accountId) {
+          changeScreen(() => setUser(prev => prev?.id === accountId
+            ? { ...prev, entitlement: current.entitlement } : prev));
+        }
+      } catch {
+        if (!cancelled && Date.now() >= expires) {
+          changeScreen(() => setUser(prev => prev?.id === accountId
+            ? { ...prev, entitlement: { ...prev.entitlement, active: false } } : prev));
+        }
+      }
+    };
+    const schedule = () => {
+      const remaining = expires - Date.now();
+      if (remaining <= 0) void refresh();
+      else if (Number.isFinite(remaining)) {
+        timer = window.setTimeout(schedule, Math.min(remaining, 2_147_483_647));
+      }
+    };
+    const onResume = () => { if (!document.hidden) void refresh(); };
+    schedule();
+    document.addEventListener('visibilitychange', onResume);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onResume);
+    };
+  }, [entry, accountId, validUntil]);
 
   // Configure Capacitor native status bar, splash hide, deep-link URLs, and hardware back button
   useEffect(() => {
@@ -266,7 +313,13 @@ function AppContent() {
       if (event === 'PASSWORD_RECOVERY') {
         setPublicRoute('reset-password');
       } else if (event === 'SIGNED_OUT') {
-        changeScreen(() => setUser(null));
+        changeScreen(() => {
+          setUser(null);
+          setFreshLogin(true);
+          setDataPage(null);
+          setPaywallVisible(false);
+          setPaywallReason(null);
+        });
       } else if (event === 'SIGNED_IN') {
         void api
           .getSession()
@@ -287,6 +340,7 @@ function AppContent() {
   useEffect(() => {
     let active = true;
     const bootstrap = async () => {
+      let loginRedirect = false;
       try {
         if (supabase) {
           const params = new URLSearchParams(window.location.search);
@@ -299,6 +353,7 @@ function AppContent() {
             params.get('error') ||
             hashParams.get('error');
           const code = params.get('code');
+          loginRedirect = Boolean(code || hashParams.has('access_token'));
           if (oauthError && active) {
             setAuthError(oauthError.replace(/\+/g, ' '));
           } else if (code) {
@@ -328,28 +383,12 @@ function AppContent() {
 
         const params = new URLSearchParams(window.location.search);
         const autostart = params.get('autostart');
-        let signedOutManually = false;
-        try {
-          signedOutManually = sessionStorage.getItem(MANUAL_SIGNOUT_KEY) === '1';
-        } catch {
-          // ignore
-        }
+        setFreshLogin(loginRedirect || !session.authenticated);
 
         if (session.authenticated && session.user) {
           setUser(session.user);
           if (autostart === 'paywall') {
             setPaywallVisible(true);
-          }
-        } else if (
-          session.testingAccessEnabled &&
-          autostart !== 'paywall' &&
-          (!signedOutManually || autostart === '1')
-        ) {
-          try {
-            const res = await api.testerSignIn();
-            if (active) setUser(res.user);
-          } catch {
-            // Fall back to Welcome screen cleanly
           }
         } else if (autostart === '1' && session.devFeaturesEnabled) {
           try {
@@ -429,6 +468,10 @@ function AppContent() {
         setLegalDoc(null);
         return;
       }
+      if (entry !== 'main') {
+        setDataPage(dataPage === 'journal' ? 'privacy' : null);
+        return;
+      }
       if (paywallOpen) {
         setPaywallOpen(false);
         return;
@@ -454,6 +497,11 @@ function AppContent() {
           setLegalDoc(null);
           return;
         }
+        if (entry !== 'main') {
+          if (dataPage) setDataPage(dataPage === 'journal' ? 'privacy' : null);
+          else void CapacitorApp.minimizeApp();
+          return;
+        }
         if (paywallOpen) {
           setPaywallOpen(false);
           return;
@@ -477,7 +525,7 @@ function AppContent() {
         void backSubPromise.then((handle) => handle.remove());
       }
     };
-  }, [activeTab, legalDoc, paywallOpen, publicRoute]);
+  }, [activeTab, legalDoc, paywallOpen, publicRoute, entry, dataPage]);
 
   const handleSelectEnvironment = useCallback(
     async (envId: EnvironmentId, autoDayNight: boolean) => {
@@ -505,34 +553,29 @@ function AppContent() {
 
   const handleRequireSubscription = useCallback(
     (reason?: string) => {
-      if (testingAccessEnabled) {
-        void api
-          .testerSignIn()
-          .then((res) => setUser(res.user))
-          .catch(() => {});
-        return;
-      }
-      setPaywallReason(reason || null);
-      setPaywallOpen(true);
-      try {
-        window.history.pushState({ paywall: true }, '');
-      } catch {
-        // ignore
-      }
+      // A subscription denial from Talk/Study overrides any stale session.
+      changeScreen(() => {
+        setUser(prev => prev && { ...prev, entitlement: { ...prev.entitlement, active: false } });
+        setFreshLogin(false);
+        setPaywallReason(reason || null);
+        setPaywallVisible(false);
+        setImmersiveOverlay(false);
+      });
     },
-    [testingAccessEnabled]
+    []
   );
 
   const handleSignedOut = useCallback(() => {
     clearAccountLocalCache();
     setAuthError(null);
     void signOutGoogleNative();
-    try {
-      sessionStorage.setItem(MANUAL_SIGNOUT_KEY, '1');
-    } catch {
-      // ignore
-    }
-    changeScreen(() => setUser(null));
+    changeScreen(() => {
+      setUser(null);
+      setFreshLogin(true);
+      setDataPage(null);
+      setPaywallReason(null);
+      setDevVerifyToken(null);
+    });
     setPaywallOpen(false);
     setImmersiveOverlay(false);
     setActiveTab('talk');
@@ -607,17 +650,12 @@ function AppContent() {
           externalError={authError}
           onClearExternalError={() => setAuthError(null)}
           onAuthenticated={(authedUser, verifyTok) => {
-            try {
-              sessionStorage.removeItem(MANUAL_SIGNOUT_KEY);
-            } catch {
-              // ignore
-            }
             setAuthError(null);
-            changeScreen(() => setUser(authedUser));
+            changeScreen(() => {
+              setFreshLogin(true);
+              setUser(authedUser);
+            });
             if (verifyTok) setDevVerifyToken(verifyTok);
-            if (!authedUser.entitlement.active && authedUser.onboarding.completed) {
-              setPaywallOpen(false);
-            }
           }}
           onOpenLegal={setLegalDoc}
         />
@@ -627,19 +665,16 @@ function AppContent() {
   }
 
   // ==================== 4-STEP ONBOARDING ====================
-  if (!user.onboarding.completed) {
+  if (entry === 'onboarding') {
     return (
       <div className={reducedMotionClass}>
         <OnboardingScreens
           user={user}
           onCompleted={(updatedUser) => {
-            changeScreen(() => setUser(updatedUser));
-            if (!updatedUser.entitlement.active) {
-              setPaywallReason(
-                'Your personalized plan is ready. Subscribe to begin unlimited Bible voice conversations and guided studies.'
-              );
-              setPaywallOpen(true);
-            }
+            changeScreen(() => {
+              setFreshLogin(false);
+              setUser(updatedUser);
+            });
           }}
         />
         <LegalModal doc={legalDoc} onClose={() => setLegalDoc(null)} />
@@ -648,18 +683,53 @@ function AppContent() {
   }
 
   // ==================== PAYWALL SCREEN ====================
-  if (paywallOpen) {
+  if (entry === 'paywall' && dataPage) {
+    // Keep previously saved data and deletion controls available without the app shell.
+    return (
+      <div className={`${reducedMotionClass} safe-sides min-h-dvh bg-[#2A331C]`}>
+        <main className="pt-safe pb-safe px-3">
+          {dataPage === 'privacy' ? (
+            <AccountScreens
+              user={user}
+              initialSection="privacy"
+              onUserUpdated={setUser}
+              onSignedOut={handleSignedOut}
+              onOpenPaywall={() => setDataPage(null)}
+              onOpenLegal={setLegalDoc}
+              onSelectEnvironment={handleSelectEnvironment}
+              onJournalCleared={() => setJournalRefreshNonce(n => n + 1)}
+              onViewSavedJournal={() => setDataPage('journal')}
+            />
+          ) : (
+            <>
+              <button className="h-11 px-2 text-sm font-bold text-white" onClick={() => setDataPage('privacy')}>
+                ← Account &amp; data
+              </button>
+              <JournalScreens refreshNonce={journalRefreshNonce} />
+            </>
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  const permanentPremium = user.entitlement.active && user.entitlement.source === 'permanent';
+  if (entry === 'paywall' || (paywallOpen && !permanentPremium)) {
     return (
       <div className={reducedMotionClass}>
         <PaywallScreen
           user={user}
-          onUserUpdated={setUser}
-          onCloseToApp={() => {
-            setPaywallOpen(false);
-            if (!user.entitlement.active && (activeTab === 'talk' || activeTab === 'study')) {
-              setActiveTab('journal');
+          key={user.id}
+          onUserUpdated={(updated) => changeScreen(() => {
+            setUser(prev => prev?.id === updated.id ? updated : prev);
+            if (entryScreen(updated, false, devFeaturesEnabled) === 'main') {
+              if (entry === 'paywall') setActiveTab('talk');
+              setPaywallVisible(false);
+              setPaywallReason(null);
             }
-          }}
+          })}
+          onCloseToApp={entry === 'main' ? () => setPaywallOpen(false) : undefined}
+          onAccountData={() => setDataPage('privacy')}
           onOpenLegal={setLegalDoc}
           reasonMessage={paywallReason}
         />
@@ -732,7 +802,7 @@ function AppContent() {
             <div className="flex items-center gap-2 text-xs font-bold text-[#8C570A]">
               <Crown className="h-4 w-4 text-[#D99216]" />
               <span>
-                {user.entitlement.active
+                {permanentPremium ? 'Permanent Premium' : user.entitlement.active
                   ? `${getPlanDisplayLabel(user.entitlement.planId)} · Active`
                   : 'Not subscribed'}
               </span>
@@ -742,7 +812,7 @@ function AppContent() {
                 ? 'Unlimited 5-min Talk sessions and Guided Bible Studies.'
                 : 'Subscribe to unlock live voice conversations and guided studies.'}
             </p>
-            <button
+            {!permanentPremium && <button
               type="button"
               onClick={() => {
                 setPaywallReason(null);
@@ -751,7 +821,7 @@ function AppContent() {
               className="btn-gold-gloss mt-3 flex h-10 w-full items-center justify-center rounded-full text-xs font-bold"
             >
               {user.entitlement.active ? 'Manage plan' : 'Subscribe'}
-            </button>
+            </button>}
           </div>
         </aside>
 

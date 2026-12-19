@@ -11,6 +11,7 @@ export interface BillingQuerySpec {
 export interface NativeProductQuote {
   productId: SubscriptionPlanId;
   localizedPrice: string;
+  priceMicros?: number;
   priceCurrencyCode: string;
   introOfferText?: string | null;
 }
@@ -111,6 +112,7 @@ export interface CatalogProductView {
   billingPeriod: 'monthly' | 'yearly';
   recommended: boolean;
   localizedPrice: string | null;
+  priceMicros?: number;
   priceCurrencyCode: string | null;
   introOfferText?: string | null;
   priceSource: 'google_play' | 'unavailable';
@@ -146,6 +148,7 @@ export const BillingService = {
           return {
             ...p,
             localizedPrice: match.localizedPrice,
+            priceMicros: match.priceMicros,
             priceCurrencyCode: match.priceCurrencyCode,
             introOfferText: match.introOfferText ?? null,
             priceSource: 'google_play',
@@ -156,8 +159,11 @@ export const BillingService = {
       }
     }
 
+    const available = products.filter(p => p.localizedPrice);
     return {
       ...serverCatalog,
+      defaultProductId: available.find(p => p.productId === serverCatalog.defaultProductId)?.productId
+        ?? available[0]?.productId ?? serverCatalog.defaultProductId,
       testingAccessEnabled: Boolean(serverCatalog.testingAccessEnabled),
       products,
       nativeBridgeAvailable: Boolean(bridge?.purchaseSubscription),

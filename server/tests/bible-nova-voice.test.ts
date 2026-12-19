@@ -672,7 +672,7 @@ describe('5. Live Voice Tokens, Replay Protection & WebSocket Guardrails', () =>
 });
 
 describe('6. Testing Access Mode (All Premium Unlocked for QA)', () => {
-  it('unlocks all premium routes for new signups, tester-signin (even in production), and plan activation', async () => {
+  it('allows explicit development testing access for signups and plan activation', async () => {
     const repo = new InMemoryStoreRepository({
       users: [],
       sessions: [],
@@ -722,46 +722,107 @@ describe('6. Testing Access Mode (All Premium Unlocked for QA)', () => {
         'biblenovayearly'
       );
 
-      // 3. One-click tester-signin works even when NODE_ENV=production on hosted preview URLs
-      const prevEnv = process.env.NODE_ENV;
-      try {
-        process.env.NODE_ENV = 'production';
-        const tester = await apiFetch(baseUrl, '/api/auth/tester-signin', { method: 'POST' });
-        assert.equal(tester.status, 200);
-        assert.equal(
-          (tester.json.user as { entitlement: { active: boolean } }).entitlement.active,
-          true
-        );
+      const tester = await apiFetch(baseUrl, '/api/auth/tester-signin', { method: 'POST' });
+      assert.equal(tester.status, 200);
+      assert.equal(
+        (tester.json.user as { entitlement: { active: boolean } }).entitlement.active,
+        true
+      );
 
-        const journals = await apiFetch(baseUrl, '/api/journals', { cookie: tester.cookie });
-        assert.equal(journals.status, 200);
-        assert.ok((journals.json.entries as unknown[]).length >= 2);
+      const journals = await apiFetch(baseUrl, '/api/journals', { cookie: tester.cookie });
+      assert.equal(journals.status, 200);
+      assert.ok((journals.json.entries as unknown[]).length >= 2);
 
-        // 4. Sign-in with blank or arbitrary credentials passes straight through in testing mode
-        const blankSignIn = await apiFetch(baseUrl, '/api/auth/signin', {
-          method: 'POST',
-          body: { email: '', password: '' },
-        });
-        assert.equal(blankSignIn.status, 200);
-        assert.equal(
-          (blankSignIn.json.user as { entitlement: { active: boolean } }).entitlement.active,
-          true
-        );
+      // 4. Sign-in with blank or arbitrary credentials passes straight through in testing mode
+      const blankSignIn = await apiFetch(baseUrl, '/api/auth/signin', {
+        method: 'POST',
+        body: { email: '', password: '' },
+      });
+      assert.equal(blankSignIn.status, 200);
+      assert.equal(
+        (blankSignIn.json.user as { entitlement: { active: boolean } }).entitlement.active,
+        true
+      );
 
-        const anySignIn = await apiFetch(baseUrl, '/api/auth/signin', {
-          method: 'POST',
-          body: { email: 'anyone@test.local', password: 'wrong' },
-        });
-        assert.equal(anySignIn.status, 200);
-        assert.equal(
-          (anySignIn.json.user as { entitlement: { active: boolean } }).entitlement.active,
-          true
-        );
-      } finally {
-        process.env.NODE_ENV = prevEnv;
-      }
+      const anySignIn = await apiFetch(baseUrl, '/api/auth/signin', {
+        method: 'POST',
+        body: { email: 'anyone@test.local', password: 'wrong' },
+      });
+      assert.equal(anySignIn.status, 200);
+      assert.equal(
+        (anySignIn.json.user as { entitlement: { active: boolean } }).entitlement.active,
+        true
+      );
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('honors only DB-granted permanent Premium in production and rechecks it on each request', async () => {
+    const previous = { env: process.env.NODE_ENV, testers: process.env.TESTER_EMAILS };
+    process.env.NODE_ENV = 'production';
+    process.env.TESTER_EMAILS = 'locked@example.com';
+    const grants = new Set<string>();
+    class GrantRepo extends InMemoryStoreRepository {
+      isPremiumTestAccount(id: string) { return grants.has(id); }
+    }
+    const repo = new GrantRepo();
+    const ctx = createApp(repo, {
+      disableRateLimit: true, testingPremiumUnlocked: true, liveTokenMode: 'ws_proxy',
+    });
+    const server = http.createServer(ctx.app);
+    try {
+      await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+      const address = server.address();
+      assert.ok(address && typeof address === 'object');
+      const url = 'http://127.0.0.1:' + address.port;
+      const tester = await apiFetch(url, '/api/auth/tester-signin', { method: 'POST' });
+      assert.equal(tester.status, 404);
+      const signup = await apiFetch(url, '/api/auth/signup', {
+        method: 'POST',
+        body: { name: 'Locked', email: 'locked@example.com', password: 'Password2026!', acceptedTerms: true },
+      });
+      assert.equal(signup.status, 201);
+      assert.equal((signup.json.user as { entitlement: { active: boolean } }).entitlement.active, false);
+      const blocked = await apiFetch(url, '/api/billing/activate-testing', {
+        method: 'POST', cookie: signup.cookie, body: { planId: 'biblenova' },
+      });
+      assert.equal(blocked.status, 403);
+      assert.equal(getBillingCatalog(true).testingAccessEnabled, false);
+      const simulated = createSimulatedSubscription('active');
+      assert.equal(hasActiveEntitlement(simulated), false);
+      assert.equal(hasActiveEntitlement({ ...simulated, source: 'google_play' }), true);
+
+      const id = (signup.json.user as { id: string }).id;
+      await repo.updateUser(id, user => ({ ...user, subscription: simulated }));
+      const cookie = signup.cookie;
+      const session = () => apiFetch(url, '/api/auth/session', { cookie });
+      const voice = () => apiFetch(url, '/api/live/token', { method: 'POST', cookie });
+      assert.equal((await voice()).status, 402);
+      grants.add(id);
+      const signin = await apiFetch(url, '/api/auth/signin', {
+        method: 'POST', body: { email: 'locked@example.com', password: 'Password2026!' },
+      });
+      const restore = await apiFetch(url, '/api/billing/restore', { method: 'POST', cookie });
+      for (const response of [signin, await session(), restore]) {
+        assert.equal(response.status, 200);
+        const { entitlement } = response.json.user as { entitlement: Record<string, unknown> };
+        assert.equal(entitlement.active, true);
+        assert.equal(entitlement.source, 'permanent');
+        assert.equal(entitlement.planId, null);
+        assert.equal(entitlement.expiresAt, null);
+      }
+      assert.equal((await voice()).status, 200);
+      assert.deepEqual((await repo.findUserById(id))?.subscription, simulated);
+      grants.delete(id);
+      assert.equal(((await session()).json.user as { entitlement: { active: boolean } }).entitlement.active, false);
+      assert.equal((await voice()).status, 402);
+    } finally {
+      if (previous.env === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous.env;
+      if (previous.testers === undefined) delete process.env.TESTER_EMAILS;
+      else process.env.TESTER_EMAILS = previous.testers;
+      await new Promise<void>(resolve => server.close(() => resolve()));
     }
   });
 

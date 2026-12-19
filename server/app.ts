@@ -50,7 +50,7 @@ import {
   attachSessionMiddleware,
   createRateLimiter,
   csrfProtection,
-  requireActiveSubscription,
+  createSubscriptionGuard,
   requireAuth,
 } from './middleware/security.js';
 import {
@@ -142,19 +142,18 @@ export function createApp(
 ): AppContext {
   const app = express();
   const authService = new AuthService(repo);
+  const requireActiveSubscription = createSubscriptionGuard(repo);
   const liveTokenService = options?.liveTokenService ?? new LiveTokenService();
   const liveSessionManager = options?.liveSessionManager ?? new LiveSessionManager();
-  const testingPremiumUnlocked = Boolean(options?.testingPremiumUnlocked);
+  const testingPremiumUnlocked = !isProductionEnv() && Boolean(options?.testingPremiumUnlocked);
   const useEphemeralLive =
     options?.liveTokenMode === 'ephemeral' ||
     (options?.liveTokenMode !== 'ws_proxy' &&
       (repo instanceof SupabaseStoreRepository || process.env.VERCEL === '1'));
 
   const ensureTestingAccess = async (user: StoredUser): Promise<StoredUser> => {
-    const dbTestAccount = repo.isPremiumTestAccount
-      ? await repo.isPremiumTestAccount(user.id)
-      : false;
-    if (!testingPremiumUnlocked && !isUserAllowlistedTester(user) && !dbTestAccount) {
+    if (isProductionEnv()) return user;
+    if (!testingPremiumUnlocked && !isUserAllowlistedTester(user)) {
       return user;
     }
     if (hasActiveEntitlement(user.subscription)) return user;
@@ -317,10 +316,10 @@ export function createApp(
 
   app.get('/api/auth/session', async (req, res) => {
     try {
-      const user = req.currentUser ? await ensureTestingAccess(req.currentUser) : null;
+      const user = req.currentUser;
       res.json({
         authenticated: Boolean(user),
-        user: user ? toPublicUser(user) : null,
+        user: user ? await toPublicUser(repo, user) : null,
         authProvider: authService.isSupabaseBacked() ? 'supabase' : 'local',
         devFeaturesEnabled: !isProductionEnv(),
         testingAccessEnabled: testingPremiumUnlocked,
@@ -350,7 +349,7 @@ export function createApp(
       const user = await ensureTestingAccess(registeredUser);
       setSessionCookie(req, res, sessionToken);
       res.status(201).json({
-        user: toPublicUser(user),
+        user: await toPublicUser(repo, user),
         devVerificationToken: isProductionEnv() ? undefined : verificationToken,
       });
     } catch (err) {
@@ -380,7 +379,7 @@ export function createApp(
             });
             const user = await ensureTestingAccess(loggedInUser);
             setSessionCookie(req, res, sessionToken);
-            res.json({ user: toPublicUser(user) });
+            res.json({ user: await toPublicUser(repo, user) });
             return;
           }
         } catch {
@@ -395,7 +394,7 @@ export function createApp(
           : await getOrCreateTesterUser();
         const sessionToken = await authService.createSessionForUser(passUser.id);
         setSessionCookie(req, res, sessionToken);
-        res.json({ user: toPublicUser(passUser) });
+        res.json({ user: await toPublicUser(repo, passUser) });
         return;
       }
 
@@ -405,7 +404,7 @@ export function createApp(
       });
       const user = await ensureTestingAccess(loggedInUser);
       setSessionCookie(req, res, sessionToken);
-      res.json({ user: toPublicUser(user) });
+      res.json({ user: await toPublicUser(repo, user) });
     } catch (err) {
       handleRouteError(res, err);
     }
@@ -421,7 +420,7 @@ export function createApp(
       const user = await getOrCreateTesterUser();
       const sessionToken = await authService.createSessionForUser(user.id);
       setSessionCookie(_req, res, sessionToken);
-      res.json({ user: toPublicUser(user) });
+      res.json({ user: await toPublicUser(repo, user) });
     } catch (err) {
       handleRouteError(res, err);
     }
@@ -447,7 +446,7 @@ export function createApp(
       const user = await ensureTestingAccess(foundUser);
       const sessionToken = await authService.createSessionForUser(user.id);
       setSessionCookie(req, res, sessionToken);
-      res.json({ user: toPublicUser(user) });
+      res.json({ user: await toPublicUser(repo, user) });
     } catch (err) {
       handleRouteError(res, err);
     }
@@ -493,7 +492,7 @@ export function createApp(
     try {
       const token = String(req.body?.token || '');
       const user = await authService.verifyEmail(token);
-      res.json({ ok: true, user: toPublicUser(user) });
+      res.json({ ok: true, user: await toPublicUser(repo, user) });
     } catch (err) {
       handleRouteError(res, err);
     }
@@ -561,7 +560,7 @@ export function createApp(
         res.status(404).json({ error: 'NOT_FOUND', message: 'Account not found.' });
         return;
       }
-      res.json({ user: toPublicUser(await ensureTestingAccess(updated)) });
+      res.json({ user: await toPublicUser(repo, await ensureTestingAccess(updated)) });
     } catch (err) {
       handleRouteError(res, err);
     }
@@ -628,7 +627,7 @@ export function createApp(
         res.status(404).json({ error: 'NOT_FOUND', message: 'Account not found.' });
         return;
       }
-      res.json({ user: toPublicUser(updated) });
+      res.json({ user: await toPublicUser(repo, updated) });
     } catch (err) {
       handleRouteError(res, err);
     }
@@ -675,7 +674,7 @@ export function createApp(
         res.status(404).json({ error: 'NOT_FOUND', message: 'Account not found.' });
         return;
       }
-      res.json({ user: toPublicUser(updated) });
+      res.json({ user: await toPublicUser(repo, updated) });
     } catch (err) {
       handleRouteError(res, err);
     }
@@ -688,7 +687,7 @@ export function createApp(
       res.json({
         exportedAt: new Date().toISOString(),
         application: 'Bible Voice',
-        account: toPublicUser(user),
+        account: await toPublicUser(repo, user),
         journals,
       });
     } catch (err) {
@@ -734,14 +733,14 @@ export function createApp(
   // ==================== BILLING & ENTITLEMENTS ====================
 
   app.get('/api/billing/catalog', (req, res) => {
-    const testerAllowlisted = req.currentUser ? isUserAllowlistedTester(req.currentUser) : false;
+    const testerAllowlisted = !isProductionEnv() && req.currentUser ? isUserAllowlistedTester(req.currentUser) : false;
     res.json(getBillingCatalog(testingPremiumUnlocked || testerAllowlisted));
   });
 
   app.post('/api/billing/activate-testing', requireAuth, async (req, res) => {
     try {
       const user = req.currentUser!;
-      if (!testingPremiumUnlocked && !isUserAllowlistedTester(user)) {
+      if (isProductionEnv() || (!testingPremiumUnlocked && !isUserAllowlistedTester(user))) {
         res.status(403).json({
           error: 'TESTING_ACCESS_DISABLED',
           message: 'Testing pass activation is disabled in this environment.',
@@ -757,7 +756,7 @@ export function createApp(
         ...u,
         subscription: createTestingPassSubscription(planId),
       }));
-      res.json({ user: updated ? toPublicUser(updated) : null });
+      res.json({ user: updated ? await toPublicUser(repo, updated) : null });
     } catch (err) {
       handleRouteError(res, err);
     }
@@ -779,7 +778,7 @@ export function createApp(
         productId,
         purchaseToken,
       });
-      res.json({ user: updated ? toPublicUser(updated) : null });
+      res.json({ user: updated ? await toPublicUser(repo, updated) : null });
     } catch (err) {
       if (err instanceof BillingError) {
         res.status(err.statusCode).json({ error: err.code, message: err.message });
@@ -798,6 +797,11 @@ export function createApp(
   app.post('/api/billing/restore', requireAuth, billingRateLimit, async (req, res) => {
     try {
       const user = req.currentUser!;
+      const account = await toPublicUser(repo, user);
+      if (account.entitlement.source === 'permanent') {
+        res.json({ restored: true, user: account, message: 'Permanent Premium is active.' });
+        return;
+      }
       const purchaseToken = String(
         req.body?.purchaseToken || user.subscription.purchaseToken || ''
       ).trim();
@@ -817,7 +821,7 @@ export function createApp(
               verified.status === 'active' ||
               verified.status === 'canceled_active' ||
               verified.status === 'grace_period',
-            user: updated ? toPublicUser(updated) : toPublicUser(user),
+            user: updated ? await toPublicUser(repo, updated) : await toPublicUser(repo, user),
           });
           return;
         } catch (err) {
@@ -833,12 +837,10 @@ export function createApp(
         }
       }
 
-      const fresh = (await repo.findUserById(user.id)) || user;
-      const pub = toPublicUser(fresh);
       res.json({
-        restored: pub.entitlement.active,
-        user: pub,
-        message: pub.entitlement.active
+        restored: account.entitlement.active,
+        user: account,
+        message: account.entitlement.active
           ? 'Your active subscription entitlement is confirmed.'
           : 'No active Google Play subscription was found for this account.',
       });
@@ -871,7 +873,7 @@ export function createApp(
         ...u,
         subscription: simulated,
       }));
-      res.json({ user: updated ? toPublicUser(updated) : null });
+      res.json({ user: updated ? await toPublicUser(repo, updated) : null });
     } catch (err) {
       handleRouteError(res, err);
     }

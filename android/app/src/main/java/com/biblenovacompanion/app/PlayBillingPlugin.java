@@ -3,6 +3,7 @@ package com.biblenovacompanion.app;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.util.Base64;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.android.billingclient.api.AcknowledgePurchaseParams;
@@ -22,6 +23,11 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.KeyFactory;
+import java.security.Signature;
+import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -32,6 +38,24 @@ import org.json.JSONObject;
 
 @CapacitorPlugin(name = "PlayBilling")
 public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListener {
+
+    private static final String PLAY_LICENSE_KEY =
+        "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4GuHwU/6yqf9XryIVgI4lDo9vaIa/gffsxGASJIzt0gDhk9PC9tj4Gs6cLA3iahLSGi6rPVdNNwi558+Grt3K9pFY30Wc5maW4qHAEflYQUJu/YOP8FbvDMmLgjHgw1ckbn2PZIQxbi+LJiCn92q1s0ynBYrbeMPsRxBtFNWFQLZpXgVlnXpAXXGw0YDuweHCYy3nkbT3qaVs12ClDfcHw2FQ+3cL34yV5emuB4UievDs1V/Vg6eOWrHYRqBSdk6X+n2ndFjn/xbUfYNvTy/Sg72bkj8lu3d13c5IxWvOLGKsDTH2i23F9wt4dj0JgVtdYqCQ3H4HWK8g7ytF08a0QIDAQAB";
+
+    private boolean isVerifiedPurchase(Purchase purchase) {
+        String signature = purchase.getSignature();
+        if (signature == null || signature.isEmpty()
+                || !getContext().getPackageName().equals(purchase.getPackageName())) return false;
+        try {
+            X509EncodedKeySpec key = new X509EncodedKeySpec(Base64.decode(PLAY_LICENSE_KEY, Base64.DEFAULT));
+            Signature verifier = Signature.getInstance("SHA1withRSA");
+            verifier.initVerify(KeyFactory.getInstance("RSA").generatePublic(key));
+            verifier.update(purchase.getOriginalJson().getBytes(StandardCharsets.UTF_8));
+            return verifier.verify(Base64.decode(signature, Base64.DEFAULT));
+        } catch (GeneralSecurityException | IllegalArgumentException invalid) {
+            return false;
+        }
+    }
 
     private static final class ProductQuerySpec {
         final String productId;
@@ -283,6 +307,7 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
                         JSObject item = new JSObject();
                         item.put("productId", pd.getProductId());
                         item.put("localizedPrice", recurringPhase.getFormattedPrice());
+                        item.put("priceMicros", recurringPhase.getPriceAmountMicros());
                         item.put("priceCurrencyCode", recurringPhase.getPriceCurrencyCode());
                         String introOfferText = formatIntroOfferText(phases);
                         if (introOfferText != null) {
@@ -412,6 +437,11 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
             return;
         }
 
+        if (target.getPurchaseState() != Purchase.PurchaseState.PURCHASED || !isVerifiedPurchase(target)) {
+            activeCall.reject("Google Play purchase verification failed.");
+            return;
+        }
+
         String resolvedProductId = !target.getProducts().isEmpty()
             ? target.getProducts().get(0)
             : (fallbackProductId != null ? fallbackProductId : "biblenova");
@@ -424,7 +454,7 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
             activeCall.resolve(ret);
         };
 
-        if (target.getPurchaseState() == Purchase.PurchaseState.PURCHASED && !target.isAcknowledged()) {
+        if (!target.isAcknowledged()) {
             AcknowledgePurchaseParams ackParams = AcknowledgePurchaseParams.newBuilder()
                 .setPurchaseToken(purchaseToken)
                 .build();
@@ -451,6 +481,10 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
                 if (purchases != null) {
                     for (Purchase p : purchases) {
                         if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
+                        if (!isVerifiedPurchase(p)) {
+                            call.reject("Google Play could not verify the restored purchase.");
+                            return;
+                        }
                         String pid = !p.getProducts().isEmpty()
                             ? p.getProducts().get(0)
                             : "biblenova";

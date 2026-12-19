@@ -21,7 +21,7 @@ import {
   type SupportedVoiceName,
 } from '../../shared/types.js';
 import { AI_MODELS, getGeminiV1BetaClient } from '../ai/geminiService.js';
-import { hasActiveEntitlement, LIVE_SESSION_MAX_SECONDS } from '../billing/entitlement.js';
+import { resolveEntitlement, LIVE_SESSION_MAX_SECONDS } from '../billing/entitlement.js';
 import { buildMentorSystemInstruction } from '../prompts/mentorPrompts.js';
 import { lookupPassage, searchScripture } from '../scripture/scriptureService.js';
 import type { StoreRepository } from '../storage/repository.js';
@@ -360,7 +360,7 @@ export function attachLiveWebSocketServer(params: {
       return;
     }
 
-    if (!hasActiveEntitlement(user.subscription)) {
+    if (!(await resolveEntitlement(repo, user)).active) {
       safeSend(clientWs, {
         type: 'error',
         code: 'SUBSCRIPTION_REQUIRED',
@@ -414,7 +414,7 @@ export function attachLiveWebSocketServer(params: {
     const entitlementTimer = setInterval(() => {
       void (async () => {
         const freshUser = await repo.findUserById(user.id);
-        if (!freshUser || !hasActiveEntitlement(freshUser.subscription)) {
+        if (!freshUser || !(await resolveEntitlement(repo, freshUser)).active) {
           safeSend(clientWs, {
             type: 'error',
             code: 'SUBSCRIPTION_REQUIRED',

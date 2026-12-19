@@ -38,8 +38,8 @@ export function JournalScreens({
   onStartStudy,
 }: {
   refreshNonce: number;
-  onStartTalk: () => void;
-  onStartStudy: () => void;
+  onStartTalk?: () => void;
+  onStartStudy?: () => void;
 }) {
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -501,7 +501,7 @@ export function JournalScreens({
                 ? 'Save reflections from your Talk conversations and Guided Bible Studies to build a personal treasury of Scripture and takeaways.'
                 : 'Try adjusting your search phrase or switching between All, Talk, and Study.'}
             </p>
-            {entries.length === 0 && (
+            {entries.length === 0 && onStartTalk && onStartStudy && (
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
