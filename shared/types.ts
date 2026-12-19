@@ -38,10 +38,10 @@ export type SubscriptionStatus =
   | 'revoked'
   | 'refunded';
 
-export type SubscriptionPlanId = 'biblenova' | 'biblenovayearly';
+export type SubscriptionPlanId = 'biblenova' | 'weekly';
 
 export function getPlanDisplayLabel(planId: SubscriptionPlanId | null | undefined): string {
-  return planId === 'biblenovayearly' ? 'Yearly' : 'Monthly';
+  return planId === 'weekly' ? 'Weekly' : 'Monthly';
 }
 
 export type SupportedVoiceName = 'Fenrir' | 'Charon' | 'Puck' | 'Kore' | 'Zephyr';

@@ -30,11 +30,7 @@ import java.security.Signature;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 @CapacitorPlugin(name = "PlayBilling")
 public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListener {
@@ -54,22 +50,6 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
             return verifier.verify(Base64.decode(signature, Base64.DEFAULT));
         } catch (GeneralSecurityException | IllegalArgumentException invalid) {
             return false;
-        }
-    }
-
-    private static final class ProductQuerySpec {
-        final String productId;
-        @Nullable final String basePlanId;
-        @Nullable final String preferredOfferId;
-
-        ProductQuerySpec(
-            String productId,
-            @Nullable String basePlanId,
-            @Nullable String preferredOfferId
-        ) {
-            this.productId = productId;
-            this.basePlanId = basePlanId;
-            this.preferredOfferId = preferredOfferId;
         }
     }
 
@@ -128,144 +108,44 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
         });
     }
 
-    private static ProductQuerySpec defaultSpecForProduct(String productId) {
-        if ("biblenovayearly".equals(productId)) {
-            return new ProductQuerySpec(productId, "yearlyoffer", null);
-        }
-        if ("biblenova".equals(productId)) {
-            return new ProductQuerySpec(productId, "monthly", "trial");
-        }
-        return new ProductQuerySpec(productId, null, null);
-    }
-
+    // Only quote a recurring plan or a free trial followed by that plan.
     @Nullable
-    private static ProductDetails.SubscriptionOfferDetails selectBestOffer(
-        ProductDetails pd,
-        @Nullable String targetBasePlanId,
-        @Nullable String preferredOfferId
-    ) {
-        List<ProductDetails.SubscriptionOfferDetails> offers = pd.getSubscriptionOfferDetails();
-        if (offers == null || offers.isEmpty()) {
-            return null;
-        }
+    private static JSObject quote(ProductDetails pd, ProductDetails.SubscriptionOfferDetails offer) {
+        List<ProductDetails.PricingPhase> phases = offer.getPricingPhases().getPricingPhaseList();
+        if (phases.isEmpty() || phases.size() > 2) return null;
+        ProductDetails.PricingPhase renewal = phases.get(phases.size() - 1);
+        if (renewal.getRecurrenceMode() != ProductDetails.RecurrenceMode.INFINITE_RECURRING
+            || renewal.getPriceAmountMicros() <= 0) return null;
 
-        List<ProductDetails.SubscriptionOfferDetails> baseMatched = new ArrayList<>();
-        for (ProductDetails.SubscriptionOfferDetails offer : offers) {
-            if (targetBasePlanId == null || targetBasePlanId.isEmpty() || targetBasePlanId.equals(offer.getBasePlanId())) {
-                baseMatched.add(offer);
-            }
+        JSObject item = new JSObject();
+        item.put("productId", pd.getProductId());
+        item.put("basePlanId", offer.getBasePlanId());
+        if (offer.getOfferId() != null) item.put("offerId", offer.getOfferId());
+        item.put("billingPeriod", renewal.getBillingPeriod());
+        item.put("localizedPrice", renewal.getFormattedPrice());
+        item.put("priceMicros", renewal.getPriceAmountMicros());
+        item.put("priceCurrencyCode", renewal.getPriceCurrencyCode());
+        if (phases.size() == 2) {
+            ProductDetails.PricingPhase intro = phases.get(0);
+            if (intro.getPriceAmountMicros() != 0 || intro.getBillingCycleCount() < 1) return null;
+            item.put("trialPeriod", intro.getBillingPeriod());
+            item.put("trialCycles", intro.getBillingCycleCount());
         }
-        if (baseMatched.isEmpty()) {
-            return null;
-        }
-
-        if (preferredOfferId != null && !preferredOfferId.isEmpty()) {
-            for (ProductDetails.SubscriptionOfferDetails offer : baseMatched) {
-                if (preferredOfferId.equals(offer.getOfferId())) {
-                    return offer;
-                }
-            }
-        }
-
-        for (ProductDetails.SubscriptionOfferDetails offer : baseMatched) {
-            if (offer.getOfferId() == null || offer.getOfferId().isEmpty()) {
-                return offer;
-            }
-        }
-
-        return baseMatched.get(0);
-    }
-
-    @Nullable
-    private static String formatIntroOfferText(List<ProductDetails.PricingPhase> phases) {
-        if (phases.size() <= 1) {
-            return null;
-        }
-        ProductDetails.PricingPhase intro = phases.get(0);
-        if (intro.getPriceAmountMicros() > 0) {
-            return "Introductory offer: " + intro.getFormattedPrice();
-        }
-        String period = intro.getBillingPeriod();
-        int cycles = Math.max(1, intro.getBillingCycleCount());
-        if (period != null && period.length() >= 3 && period.startsWith("P")) {
-            char unit = period.charAt(period.length() - 1);
-            try {
-                int count = Integer.parseInt(period.substring(1, period.length() - 1)) * cycles;
-                String label;
-                if (unit == 'D') label = count == 1 ? "1-day" : count + "-day";
-                else if (unit == 'W') label = count == 1 ? "1-week" : count + "-week";
-                else if (unit == 'M') label = count == 1 ? "1-month" : count + "-month";
-                else if (unit == 'Y') label = count == 1 ? "1-year" : count + "-year";
-                else label = "";
-                if (!label.isEmpty()) {
-                    return label + " free trial";
-                }
-            } catch (NumberFormatException ignored) {
-                // Fall back to generic label
-            }
-        }
-        return "Free trial included";
+        return item;
     }
 
     @PluginMethod
     public void queryProducts(PluginCall call) {
-        Map<String, ProductQuerySpec> specsById = new HashMap<>();
         List<QueryProductDetailsParams.Product> productList = new ArrayList<>();
-
-        JSArray rawItems = call.getArray("items");
-        if (rawItems != null) {
-            for (int i = 0; i < rawItems.length(); i++) {
-                try {
-                    JSONObject obj = rawItems.getJSONObject(i);
-                    String id = obj.optString("productId", "").trim();
-                    if (id.isEmpty()) continue;
-                    ProductQuerySpec defaults = defaultSpecForProduct(id);
-                    String basePlanId = obj.has("basePlanId") && !obj.isNull("basePlanId")
-                        ? obj.optString("basePlanId", "").trim()
-                        : defaults.basePlanId;
-                    String preferredOfferId = obj.has("preferredOfferId") && !obj.isNull("preferredOfferId")
-                        ? obj.optString("preferredOfferId", "").trim()
-                        : defaults.preferredOfferId;
-                    specsById.put(
-                        id,
-                        new ProductQuerySpec(
-                            id,
-                            basePlanId != null && !basePlanId.isEmpty() ? basePlanId : null,
-                            preferredOfferId != null && !preferredOfferId.isEmpty() ? preferredOfferId : null
-                        )
-                    );
-                    productList.add(
-                        QueryProductDetailsParams.Product.newBuilder()
-                            .setProductId(id)
-                            .setProductType(BillingClient.ProductType.SUBS)
-                            .build()
-                    );
-                } catch (JSONException ignored) {
-                    // Skip malformed item
-                }
-            }
-        }
-
-        if (productList.isEmpty()) {
-            JSArray rawIds = call.getArray("productIds");
-            if (rawIds != null) {
-                for (int i = 0; i < rawIds.length(); i++) {
-                    try {
-                        String id = rawIds.getString(i);
-                        if (id != null && !id.trim().isEmpty()) {
-                            String trimmed = id.trim();
-                            specsById.put(trimmed, defaultSpecForProduct(trimmed));
-                            productList.add(
-                                QueryProductDetailsParams.Product.newBuilder()
-                                    .setProductId(trimmed)
-                                    .setProductType(BillingClient.ProductType.SUBS)
-                                    .build()
-                            );
-                        }
-                    } catch (JSONException ignored) {
-                        // Skip malformed entry
-                    }
-                }
+        JSArray ids = call.getArray("productIds");
+        if (ids != null) {
+            for (int i = 0; i < ids.length(); i++) {
+                String id = ids.optString(i, "").trim();
+                if (id.isEmpty()) continue;
+                productList.add(QueryProductDetailsParams.Product.newBuilder()
+                    .setProductId(id)
+                    .setProductType(BillingClient.ProductType.SUBS)
+                    .build());
             }
         }
 
@@ -290,30 +170,13 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
                 JSArray out = new JSArray();
                 if (detailsList != null) {
                     for (ProductDetails pd : detailsList) {
-                        ProductQuerySpec spec = specsById.get(pd.getProductId());
-                        if (spec == null) spec = defaultSpecForProduct(pd.getProductId());
-
-                        ProductDetails.SubscriptionOfferDetails offer = selectBestOffer(
-                            pd,
-                            spec.basePlanId,
-                            spec.preferredOfferId
-                        );
-                        if (offer == null) continue;
-
-                        List<ProductDetails.PricingPhase> phases = offer.getPricingPhases().getPricingPhaseList();
-                        if (phases.isEmpty()) continue;
-
-                        ProductDetails.PricingPhase recurringPhase = phases.get(phases.size() - 1);
-                        JSObject item = new JSObject();
-                        item.put("productId", pd.getProductId());
-                        item.put("localizedPrice", recurringPhase.getFormattedPrice());
-                        item.put("priceMicros", recurringPhase.getPriceAmountMicros());
-                        item.put("priceCurrencyCode", recurringPhase.getPriceCurrencyCode());
-                        String introOfferText = formatIntroOfferText(phases);
-                        if (introOfferText != null) {
-                            item.put("introOfferText", introOfferText);
+                        if (pd.getSubscriptionOfferDetails() == null) continue;
+                        for (ProductDetails.SubscriptionOfferDetails offer : pd.getSubscriptionOfferDetails()) {
+                            JSObject item = quote(pd, offer);
+                            if (item == null) continue;
+                            item.put("quoteKey", item.toString());
+                            out.put(item);
                         }
-                        out.put(item);
                     }
                 }
 
@@ -332,11 +195,11 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
             return;
         }
         String productId = rawProductId.trim();
-        ProductQuerySpec defaults = defaultSpecForProduct(productId);
-        String basePlanId = call.getString("basePlanId", defaults.basePlanId);
-        String preferredOfferId = call.getData().has("preferredOfferId")
-            ? (call.getData().isNull("preferredOfferId") ? null : call.getString("preferredOfferId"))
-            : defaults.preferredOfferId;
+        String quoteKey = call.getString("quoteKey");
+        if (quoteKey == null || quoteKey.isEmpty()) {
+            call.reject("Reload plans before purchasing.", "OFFER_CHANGED");
+            return;
+        }
 
         if (pendingPurchaseCall != null) {
             call.reject("Another Google Play purchase is already in progress.");
@@ -372,16 +235,20 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
                 }
 
                 ProductDetails pd = detailsList.get(0);
-                ProductDetails.SubscriptionOfferDetails selectedOffer = selectBestOffer(
-                    pd,
-                    basePlanId,
-                    preferredOfferId
-                );
+                ProductDetails.SubscriptionOfferDetails selectedOffer = null;
+                if (pd.getSubscriptionOfferDetails() != null) {
+                    for (ProductDetails.SubscriptionOfferDetails offer : pd.getSubscriptionOfferDetails()) {
+                        JSObject current = quote(pd, offer);
+                        if (current != null && quoteKey.equals(current.toString())) {
+                            selectedOffer = offer;
+                            break;
+                        }
+                    }
+                }
                 if (selectedOffer == null) {
-                    call.reject("No active base plan ('" + basePlanId + "') was found for '" + productId + "'.");
+                    call.reject("The offer changed. Please review the updated plans.", "OFFER_CHANGED");
                     return;
                 }
-
                 String offerToken = selectedOffer.getOfferToken();
                 BillingFlowParams.ProductDetailsParams pdParams = BillingFlowParams.ProductDetailsParams.newBuilder()
                     .setProductDetails(pd)

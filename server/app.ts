@@ -87,7 +87,7 @@ const VALID_TRADITIONS: ChristianTradition[] = [
 
 const VALID_VOICES: SupportedVoiceName[] = ['Fenrir', 'Charon', 'Puck', 'Kore', 'Zephyr'];
 const VALID_ENVS: EnvironmentId[] = ENVIRONMENTS.map((e) => e.id);
-const VALID_PLANS: SubscriptionPlanId[] = ['biblenova', 'biblenovayearly'];
+const VALID_PLANS: SubscriptionPlanId[] = ['biblenova', 'weekly'];
 const VALID_SUB_STATUSES: SubscriptionStatus[] = [
   'none',
   'active',

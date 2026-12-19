@@ -67,11 +67,6 @@ export function PaywallScreen({
   const loading = !catalog && !catalogFailed;
   const pending = user.entitlement.status === 'pending';
   const ready = selected && (testing || (selected.localizedPrice && catalog?.googlePlayConfigured));
-  const monthly = catalog?.products.find(p => p.billingPeriod === 'monthly');
-  const yearly = catalog?.products.find(p => p.billingPeriod === 'yearly');
-  const savings = monthly?.priceMicros && yearly?.priceMicros &&
-    monthly.priceCurrencyCode && monthly.priceCurrencyCode === yearly.priceCurrencyCode
-    ? Math.floor(100 * (1 - yearly.priceMicros / (12 * monthly.priceMicros))) : 0;
 
   async function submit(kind: NonNullable<typeof action>, simulate?: SubscriptionStatus) {
     if (busy) return;
@@ -98,6 +93,7 @@ export function PaywallScreen({
       }
       onUserUpdated(updated);
     } catch (err) {
+      if ((err as { code?: string } | null)?.code === 'OFFER_CHANGED') retry();
       setError(err instanceof Error ? err.message : 'Couldn’t confirm your subscription. Try again.');
     } finally {
       setAction(null);
@@ -111,8 +107,8 @@ export function PaywallScreen({
     setStatus(null);
     setAttempt(n => n + 1);
   };
-  const label = getPlanDisplayLabel(selectedPlan).toLowerCase();
-  const trial = selected?.introOfferText?.toLowerCase().includes('free trial');
+  const label = selected?.billingPeriod;
+  const trial = selected?.introOfferText;
   const message = error || status || (pending
     ? 'Payment pending. Restore purchases once Google Play confirms payment.' : null);
 
@@ -167,8 +163,7 @@ export function PaywallScreen({
                   {catalog?.products.map(product => {
                     const checked = selectedPlan === product.productId;
                     const unavailable = !testing && !product.localizedPrice;
-                    const offer = product.introOfferText || (product.billingPeriod === 'yearly' && savings > 0
-                      ? `Save ${savings}% vs monthly` : null);
+                    const offer = product.introOfferText;
                     return (
                       <label key={product.productId} className={`relative flex min-h-16 flex-wrap items-center justify-between gap-x-2 rounded-2xl border-2 px-3 py-2 focus-within:ring-2 focus-within:ring-forest-800 ${
                         checked && !unavailable ? 'border-[#657444] bg-[#F2F6E5]' : 'border-[#D9CCAC] bg-parchment-50'
@@ -181,7 +176,9 @@ export function PaywallScreen({
                             {checked && !unavailable && <Check size={14} strokeWidth={3} />}
                           </span>
                           <span className="text-base font-bold">
-                            {getPlanDisplayLabel(product.productId)}
+                            {product.billingPeriod
+                              ? product.billingPeriod[0].toUpperCase() + product.billingPeriod.slice(1)
+                              : getPlanDisplayLabel(product.productId)}
                             {offer && <span className="block text-xs font-bold text-[#46612D]">{offer}</span>}
                           </span>
                         </span>
@@ -189,7 +186,7 @@ export function PaywallScreen({
                           {product.localizedPrice ? (
                             <>
                               <span className="block text-lg leading-tight font-bold tabular-nums">{product.localizedPrice}</span>
-                              <span className="block text-xs text-ink-600">{product.billingPeriod === 'monthly' ? 'per month' : 'per year'}</span>
+                              <span className="block text-xs text-ink-600">{product.billingPeriod === 'monthly' ? 'per month' : 'per week'}</span>
                             </>
                           ) : <span className="text-xs">{testing ? 'Testing access' : 'Unavailable'}</span>}
                         </span>
@@ -210,7 +207,7 @@ export function PaywallScreen({
                   className="btn-gold-gloss mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full px-3 text-base font-bold disabled:opacity-70">
                   {loading ? 'Loading plans…' : onCloseToApp && catalog?.nativeBridgeAvailable
                     ? 'Manage in Google Play' : action === 'purchase' ? 'Confirming purchase…' : !ready ? 'Retry plans'
-                    : testing ? 'Activate test plan' : trial ? 'Start free trial' : `Subscribe ${label}`}
+                    : testing ? 'Activate test plan' : trial ? `Start ${trial}` : `Subscribe ${label}`}
                   {!busy && ready && <ArrowRight size={19} />}
                 </button>
                 {ready && !testing && !onCloseToApp && (

@@ -254,10 +254,7 @@ export const api = {
       products: Array<{
         productId: SubscriptionPlanId;
         basePlanId: string;
-        preferredOfferId: string | null;
-        title: string;
-        billingPeriod: 'monthly' | 'yearly';
-        recommended: boolean;
+        allowedOfferIds: string[] | null;
         localizedPrice: string | null;
         priceCurrencyCode: string | null;
         priceSource: 'google_play' | 'unavailable';

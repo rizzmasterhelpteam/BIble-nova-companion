@@ -313,9 +313,8 @@ describe('3. Entitlement Lifecycle & Billing Security Rules', () => {
     assert.equal(catalog.defaultProductId, 'biblenova');
     assert.equal(catalog.products[0].productId, 'biblenova');
     assert.equal(catalog.products[0].basePlanId, 'monthly');
-    assert.equal(catalog.products[0].preferredOfferId, 'trial');
-    assert.equal(catalog.products[1].productId, 'biblenovayearly');
-    assert.equal(catalog.products[1].basePlanId, 'yearlyoffer');
+    assert.equal(catalog.products[1].productId, 'weekly');
+    assert.equal(catalog.products[1].basePlanId, 'weekly');
     for (const p of catalog.products) {
       assert.equal(p.localizedPrice, null);
       assert.equal(p.priceSource, 'unavailable');
@@ -738,16 +737,16 @@ describe('6. Testing Access Mode (All Premium Unlocked for QA)', () => {
       assert.equal(liveTok.status, 200);
       assert.ok(typeof liveTok.json.token === 'string' && liveTok.json.token.length > 10);
 
-      // 2. Plan activation switches to yearly cleanly
+      // 2. Plan activation switches to weekly cleanly
       const switchPlan = await apiFetch(baseUrl, '/api/billing/activate-testing', {
         method: 'POST',
-        body: { planId: 'biblenovayearly' },
+        body: { planId: 'weekly' },
         cookie: signup.cookie,
       });
       assert.equal(switchPlan.status, 200);
       assert.equal(
         (switchPlan.json.user as { entitlement: { planId: string } }).entitlement.planId,
-        'biblenovayearly'
+        'weekly'
       );
 
       const tester = await apiFetch(baseUrl, '/api/auth/tester-signin', { method: 'POST' });
@@ -864,14 +863,14 @@ describe('6. Testing Access Mode (All Premium Unlocked for QA)', () => {
     ]);
     assert.equal(monthlyTrial.productId, 'biblenova');
 
-    const yearly = selectAllowedGooglePlayLineItem([
+    const weekly = selectAllowedGooglePlayLineItem([
       {
-        productId: 'biblenovayearly',
-        offerDetails: { basePlanId: 'yearlyoffer' },
+        productId: 'weekly',
+        offerDetails: { basePlanId: 'weekly' },
         expiryTime: '2028-01-01T00:00:00Z',
       },
     ]);
-    assert.equal(yearly.productId, 'biblenovayearly');
+    assert.equal(weekly.productId, 'weekly');
 
     assert.throws(
       () =>

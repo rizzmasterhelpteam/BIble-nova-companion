@@ -38,18 +38,12 @@ export interface GooglePlayLineItem {
 interface AllowedPlanSpec {
   productId: SubscriptionPlanId;
   basePlanId: string;
-  offerIds: Set<string>;
+  offerIds: Set<string> | null;
 }
 
-const NO_OFFER_SENTINEL = '__NONE__';
-
-function parseConfiguredOffers(value: string | undefined, fallback: string): Set<string> {
-  return new Set(
-    (value?.trim() || fallback)
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean)
-  );
+// Optional restrictions for deployments that limit which Play offers can be redeemed.
+function parseConfiguredOffers(value?: string): Set<string> | null {
+  return value?.trim() ? new Set(value.split(',').map(id => id.trim()).filter(Boolean)) : null;
 }
 
 /** Enforces the Play Console subscription product, base plan, and offer allowlist for Bible Voice. */
@@ -58,19 +52,13 @@ export function getGooglePlaySubscriptionAllowlist(): AllowedPlanSpec[] {
     {
       productId: (process.env.GOOGLE_PLAY_MONTHLY_PRODUCT_ID?.trim() || 'biblenova') as SubscriptionPlanId,
       basePlanId: process.env.GOOGLE_PLAY_MONTHLY_BASE_PLAN_ID?.trim() || 'monthly',
-      offerIds: parseConfiguredOffers(
-        process.env.GOOGLE_PLAY_MONTHLY_ALLOWED_OFFER_IDS,
-        `trial,${NO_OFFER_SENTINEL}`
-      ),
+      offerIds: parseConfiguredOffers(process.env.GOOGLE_PLAY_MONTHLY_ALLOWED_OFFER_IDS),
     },
     {
-      productId: (process.env.GOOGLE_PLAY_YEARLY_PRODUCT_ID?.trim() ||
-        'biblenovayearly') as SubscriptionPlanId,
-      basePlanId: process.env.GOOGLE_PLAY_YEARLY_BASE_PLAN_ID?.trim() || 'yearlyoffer',
-      offerIds: parseConfiguredOffers(
-        process.env.GOOGLE_PLAY_YEARLY_ALLOWED_OFFER_IDS,
-        NO_OFFER_SENTINEL
-      ),
+      productId: (process.env.GOOGLE_PLAY_WEEKLY_PRODUCT_ID?.trim() ||
+        'weekly') as SubscriptionPlanId,
+      basePlanId: process.env.GOOGLE_PLAY_WEEKLY_BASE_PLAN_ID?.trim() || 'weekly',
+      offerIds: parseConfiguredOffers(process.env.GOOGLE_PLAY_WEEKLY_ALLOWED_OFFER_IDS),
     },
   ];
 }
@@ -87,8 +75,8 @@ export function selectAllowedGooglePlayLineItem(
         (!item.offerDetails?.basePlanId || candidate.basePlanId === item.offerDetails.basePlanId)
     );
     if (!plan) return false;
-    const offerId = item.offerDetails?.offerId?.trim() || NO_OFFER_SENTINEL;
-    return plan.offerIds.has(offerId);
+    const offerId = item.offerDetails?.offerId?.trim() || '__NONE__';
+    return !plan.offerIds || plan.offerIds.has(offerId);
   });
 
   if (matches.length !== 1) {
@@ -106,10 +94,7 @@ export function selectAllowedGooglePlayLineItem(
 export interface BillingProduct {
   productId: SubscriptionPlanId;
   basePlanId: string;
-  preferredOfferId: string | null;
-  title: string;
-  billingPeriod: 'monthly' | 'yearly';
-  recommended: boolean;
+  allowedOfferIds: string[] | null;
   localizedPrice: string | null;
   priceCurrencyCode: string | null;
   priceSource: 'google_play' | 'unavailable';
@@ -208,30 +193,14 @@ export function getBillingCatalog(testingAccessEnabled: boolean = false): {
     googlePlayConfigured,
     devSimulatorEnabled: isDevBillingSimulatorEnabled(),
     testingAccessEnabled: !isProductionEnv() && testingAccessEnabled,
-    products: [
-      {
-        productId: 'biblenova',
-        basePlanId: 'monthly',
-        preferredOfferId: 'trial',
-        title: 'Monthly Companion',
-        billingPeriod: 'monthly',
-        recommended: true,
-        localizedPrice: null,
-        priceCurrencyCode: null,
-        priceSource: 'unavailable',
-      },
-      {
-        productId: 'biblenovayearly',
-        basePlanId: 'yearlyoffer',
-        preferredOfferId: null,
-        title: 'Yearly Companion',
-        billingPeriod: 'yearly',
-        recommended: false,
-        localizedPrice: null,
-        priceCurrencyCode: null,
-        priceSource: 'unavailable',
-      },
-    ],
+    products: getGooglePlaySubscriptionAllowlist().map(({ productId, basePlanId, offerIds }) => ({
+      productId,
+      basePlanId,
+      allowedOfferIds: offerIds ? [...offerIds] : null,
+      localizedPrice: null,
+      priceCurrencyCode: null,
+      priceSource: 'unavailable' as const,
+    })),
   };
 }
 
@@ -248,7 +217,7 @@ export function createSimulatedSubscription(
   nowMs: number = Date.now()
 ): SubscriptionRecord {
   const nowIso = new Date(nowMs).toISOString();
-  const periodMs = planId === 'biblenovayearly' ? 365 * 86400_000 : 30 * 86400_000;
+  const periodMs = planId === 'weekly' ? 7 * 86400_000 : 30 * 86400_000;
   const futureExpiry = new Date(nowMs + periodMs).toISOString();
   const pastExpiry = new Date(nowMs - 86400_000).toISOString();
   const graceEnd = new Date(nowMs + 3 * 86400_000).toISOString();
@@ -472,7 +441,7 @@ export async function verifyGooglePlayPurchaseDetailed(params: {
 
   const verifiedProductId = lineItem.productId;
   const resolvedPlanId: SubscriptionPlanId =
-    verifiedProductId === 'biblenova' || verifiedProductId === 'biblenovayearly'
+    verifiedProductId === 'biblenova' || verifiedProductId === 'weekly'
       ? verifiedProductId
       : params.productId;
 

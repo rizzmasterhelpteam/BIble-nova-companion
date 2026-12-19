@@ -2,27 +2,24 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PublicUser, SubscriptionPlanId, SubscriptionStatus } from '../../shared/types';
 import { api } from './api';
 
-export interface BillingQuerySpec {
-  productId: SubscriptionPlanId;
-  basePlanId: string;
-  preferredOfferId: string | null;
-}
-
 export interface NativeProductQuote {
   productId: SubscriptionPlanId;
+  basePlanId: string;
+  offerId?: string;
+  quoteKey: string;
+  billingPeriod: string;
   localizedPrice: string;
-  priceMicros?: number;
-  priceCurrencyCode: string;
-  introOfferText?: string | null;
+  trialPeriod?: string;
+  trialCycles?: number;
 }
 
 export interface AndroidBillingBridge {
   queryProducts?: (
-    products: Array<SubscriptionPlanId | BillingQuerySpec>
+    products: SubscriptionPlanId[]
   ) => Promise<NativeProductQuote[]>;
   purchaseSubscription?: (
     productId: SubscriptionPlanId,
-    options?: { basePlanId?: string; preferredOfferId?: string | null }
+    options?: { quoteKey?: string }
   ) => Promise<{ purchaseToken: string; productId: SubscriptionPlanId }>;
   restorePurchases?: () => Promise<
     Array<{ purchaseToken: string; productId: SubscriptionPlanId }>
@@ -31,13 +28,12 @@ export interface AndroidBillingBridge {
 }
 
 interface NativePlayBillingPlugin {
-  queryProducts(options: { items: BillingQuerySpec[] }): Promise<{
+  queryProducts(options: { productIds: SubscriptionPlanId[] }): Promise<{
     products: NativeProductQuote[];
   }>;
   purchaseSubscription(options: {
     productId: string;
-    basePlanId?: string;
-    preferredOfferId?: string | null;
+    quoteKey: string;
   }): Promise<{
     purchaseToken: string;
     productId: SubscriptionPlanId;
@@ -50,14 +46,11 @@ interface NativePlayBillingPlugin {
 
 const NativePlayBilling = registerPlugin<NativePlayBillingPlugin>('PlayBilling');
 
-function getDefaultPlanMeta(productId: SubscriptionPlanId): {
-  basePlanId: string;
-  preferredOfferId: string | null;
-} {
-  if (productId === 'biblenovayearly') {
-    return { basePlanId: 'yearlyoffer', preferredOfferId: null };
-  }
-  return { basePlanId: 'monthly', preferredOfferId: 'trial' };
+function trialLabel(period: string, cycles: number): string | undefined {
+  const match = /^P([1-9][0-9]*)([DWMY])$/.exec(period);
+  if (!match || !Number.isSafeInteger(cycles) || cycles < 1) return;
+  const units: Record<string, string> = { D: 'day', W: 'week', M: 'month', Y: 'year' };
+  return `${Number(match[1]) * cycles}-${units[match[2]]} free trial`;
 }
 
 function getActiveBillingBridge(): AndroidBillingBridge | undefined {
@@ -66,25 +59,13 @@ function getActiveBillingBridge(): AndroidBillingBridge | undefined {
   }
   if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
     return {
-      queryProducts: async (products) => {
-        const items: BillingQuerySpec[] = products.map((entry) =>
-          typeof entry === 'string'
-            ? { productId: entry, ...getDefaultPlanMeta(entry) }
-            : entry
-        );
-        const res = await NativePlayBilling.queryProducts({ items });
+      queryProducts: async (productIds) => {
+        const res = await NativePlayBilling.queryProducts({ productIds });
         return res.products || [];
       },
       purchaseSubscription: async (productId, options) => {
-        const defaults = getDefaultPlanMeta(productId);
-        return NativePlayBilling.purchaseSubscription({
-          productId,
-          basePlanId: options?.basePlanId ?? defaults.basePlanId,
-          preferredOfferId:
-            options?.preferredOfferId !== undefined
-              ? options.preferredOfferId
-              : defaults.preferredOfferId,
-        });
+        if (!options?.quoteKey) throw new Error('Reload plans before purchasing.');
+        return NativePlayBilling.purchaseSubscription({ productId, quoteKey: options.quoteKey });
       },
       restorePurchases: async () => {
         const res = await NativePlayBilling.restorePurchases();
@@ -106,16 +87,10 @@ declare global {
 
 export interface CatalogProductView {
   productId: SubscriptionPlanId;
-  basePlanId: string;
-  preferredOfferId: string | null;
-  title: string;
-  billingPeriod: 'monthly' | 'yearly';
-  recommended: boolean;
+  quoteKey?: string;
+  billingPeriod?: 'monthly' | 'weekly';
   localizedPrice: string | null;
-  priceMicros?: number;
-  priceCurrencyCode: string | null;
-  introOfferText?: string | null;
-  priceSource: 'google_play' | 'unavailable';
+  introOfferText?: string;
 }
 
 export interface BillingCatalogState {
@@ -131,39 +106,38 @@ export const BillingService = {
   async loadCatalog(): Promise<BillingCatalogState> {
     const serverCatalog = await api.getBillingCatalog();
     const bridge = getActiveBillingBridge();
-    let products: CatalogProductView[] = serverCatalog.products;
-
+    const plans = serverCatalog.products.filter(p => p.productId === 'biblenova' || p.productId === 'weekly');
+    const products: CatalogProductView[] = [];
     if (bridge?.queryProducts) {
-      try {
-        const nativeProducts = await bridge.queryProducts(
-          serverCatalog.products.map((p) => ({
-            productId: p.productId,
-            basePlanId: p.basePlanId,
-            preferredOfferId: p.preferredOfferId,
-          }))
-        );
-        products = serverCatalog.products.map((p) => {
-          const match = nativeProducts.find((n) => n.productId === p.productId);
-          if (!match) return p;
-          return {
-            ...p,
-            localizedPrice: match.localizedPrice,
-            priceMicros: match.priceMicros,
-            priceCurrencyCode: match.priceCurrencyCode,
-            introOfferText: match.introOfferText ?? null,
-            priceSource: 'google_play',
-          };
-        });
-      } catch {
-        // Keep server catalog with unavailable price rather than inventing prices
+      const quotes = await bridge.queryProducts(plans.map(p => p.productId));
+      for (const plan of plans) {
+        let best: CatalogProductView | undefined;
+        for (const quote of quotes) {
+          if (quote.productId !== plan.productId || quote.basePlanId !== plan.basePlanId ||
+              !quote.quoteKey || !quote.localizedPrice) continue;
+          if (plan.allowedOfferIds && !plan.allowedOfferIds.includes(quote.offerId || '__NONE__')) continue;
+          const billingPeriod = quote.billingPeriod === 'P1W' ? 'weekly'
+            : quote.billingPeriod === 'P1M' ? 'monthly' : undefined;
+          // A misconfigured weekly SKU must never sell a monthly renewal.
+          if (!billingPeriod || (billingPeriod === 'weekly') !== (plan.productId === 'weekly')) continue;
+          const introOfferText = quote.trialPeriod
+            ? trialLabel(quote.trialPeriod, quote.trialCycles ?? 0) : undefined;
+          if (quote.trialPeriod && !introOfferText) continue;
+          if (best && !introOfferText) continue;
+          best = { productId: plan.productId, billingPeriod, introOfferText,
+            localizedPrice: quote.localizedPrice, quoteKey: quote.quoteKey };
+          if (introOfferText) break;
+        }
+        if (best) products.push(best);
       }
+    } else if (serverCatalog.testingAccessEnabled) {
+      for (const plan of plans) products.push({ productId: plan.productId, localizedPrice: null });
     }
 
-    const available = products.filter(p => p.localizedPrice);
     return {
       ...serverCatalog,
-      defaultProductId: available.find(p => p.productId === serverCatalog.defaultProductId)?.productId
-        ?? available[0]?.productId ?? serverCatalog.defaultProductId,
+      defaultProductId: products.find(p => p.productId === serverCatalog.defaultProductId)?.productId
+        ?? products[0]?.productId ?? serverCatalog.defaultProductId,
       testingAccessEnabled: Boolean(serverCatalog.testingAccessEnabled),
       products,
       nativeBridgeAvailable: Boolean(bridge?.purchaseSubscription),
@@ -173,7 +147,7 @@ export const BillingService = {
   async purchasePlan(
     productId: SubscriptionPlanId,
     testingAccessEnabled: boolean = false,
-    options?: { basePlanId?: string; preferredOfferId?: string | null }
+    options?: { quoteKey?: string }
   ): Promise<PublicUser> {
     const bridge = getActiveBillingBridge();
     if (!bridge?.purchaseSubscription) {
@@ -185,14 +159,8 @@ export const BillingService = {
         'Google Play Billing is available inside the Bible Voice Android app. Please open the app from Google Play to subscribe.'
       );
     }
-    const defaults = getDefaultPlanMeta(productId);
-    const purchase = await bridge.purchaseSubscription(productId, {
-      basePlanId: options?.basePlanId ?? defaults.basePlanId,
-      preferredOfferId:
-        options?.preferredOfferId !== undefined
-          ? options.preferredOfferId
-          : defaults.preferredOfferId,
-    });
+    if (!options?.quoteKey) throw new Error('Reload plans before purchasing.');
+    const purchase = await bridge.purchaseSubscription(productId, { quoteKey: options.quoteKey });
     const verified = await api.verifyGooglePlay(purchase.productId, purchase.purchaseToken);
     return verified.user;
   },
