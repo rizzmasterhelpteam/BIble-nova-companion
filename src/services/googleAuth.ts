@@ -9,22 +9,6 @@ const DEFAULT_GOOGLE_WEB_CLIENT_ID =
 const getGoogleWebClientId = () =>
   (import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID || '').trim() || DEFAULT_GOOGLE_WEB_CLIENT_ID;
 
-/**
- * Native Android Credential Manager requires an Android OAuth 2.0 client in Google Cloud
- * matching BOTH the app package name (`com.biblenovacompanion.app`) AND the APK signing SHA-1
- * (debug keystore and Play App Signing key). Until those SHA-1 fingerprints are registered in
- * Google Cloud project `bible-nova-companion`, Play Services fails with
- * `UNREGISTERED_ON_API_CONSOLE` -> `[16] Account reauth failed` -> `RESULT_CANCELED`.
- *
- * By default on Android we use Supabase Google OAuth in Chrome Custom Tabs
- * (`@capacitor/browser` + PKCE deep-link `com.biblenovacompanion.app://auth/callback`), which
- * uses the already-configured Web OAuth client and works reliably across debug, release, and
- * Play Store builds. Set `VITE_GOOGLE_ANDROID_NATIVE_LOGIN="true"` to opt into native
- * Credential Manager once all signing SHA-1s are registered in Google Cloud Console.
- */
-const isNativeAndroidCredentialLoginEnabled = () =>
-  (import.meta.env.VITE_GOOGLE_ANDROID_NATIVE_LOGIN || '').trim().toLowerCase() === 'true';
-
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
@@ -85,7 +69,7 @@ function isCancelledError(err: unknown): boolean {
   return code === 'USER_CANCELLED' || msg.includes('cancel') || msg.includes('dismissed');
 }
 
-function shouldFallbackToBrowserOAuth(err: unknown): boolean {
+function isCredentialError(err: unknown): boolean {
   if (isCancelledError(err)) return false;
   const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
   return (
@@ -150,18 +134,8 @@ export async function signInWithGoogle(): Promise<{ status: 'signed_in' | 'redir
     return { status: 'redirecting' };
   }
 
-  if (Capacitor.getPlatform() === 'android' && !isNativeAndroidCredentialLoginEnabled()) {
-    await signInWithOAuthBrowser();
-    return { status: 'redirecting' };
-  }
-
   try {
     await ensureNativeSocialLogin();
-    if (Capacitor.getPlatform() === 'android') {
-      // Clear cached Credential Manager selection so users can pick any Google account on the device
-      await SocialLogin.logout({ provider: 'google' }).catch(() => undefined);
-    }
-
     const { rawNonce, nonceDigest } = await createNoncePair();
     const res = await SocialLogin.login({
       provider: 'google',
@@ -196,7 +170,10 @@ export async function signInWithGoogle(): Promise<{ status: 'signed_in' | 'redir
     if (isCancelledError(err)) {
       throw new Error('Google sign-in was cancelled.');
     }
-    if (shouldFallbackToBrowserOAuth(err)) {
+    if (isCredentialError(err)) {
+      if (Capacitor.getPlatform() === 'android') {
+        throw new Error('Google sign-in is unavailable on this Android build. Try email sign-in or contact support.');
+      }
       await signInWithOAuthBrowser();
       return { status: 'redirecting' };
     }
