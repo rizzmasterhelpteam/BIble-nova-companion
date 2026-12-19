@@ -10,7 +10,6 @@ import {
   FileText,
   Flag,
   Keyboard,
-  MessageCircle,
   Mic,
   MicOff,
   PhoneOff,
@@ -52,6 +51,7 @@ import { api, ApiError } from '../services/api';
 import { GeminiLiveClient } from '../services/GeminiLiveClient';
 import { AmbientSanctuaryAudio, MentorAudioPlayer } from '../services/MentorAudioPlayer';
 import { TurnAudioRecorder } from '../services/TurnAudioRecorder';
+import { canStartVoiceDirectly, rememberVoiceAccess } from '../services/microphonePermission';
 
 type TalkPhase = 'home' | 'consent' | 'active' | 'reflection';
 type TalkInputMode = 'voice' | 'keyboard';
@@ -210,6 +210,9 @@ export function MentorScreens({
   const messagesRef = useRef<ConversationMessage[]>([]);
   const phaseRef = useRef<TalkPhase>('home');
   const liveConnectedRef = useRef<boolean>(false);
+  const connectingRef = useRef(false);
+  const sessionVersion = useRef(0);
+  const wantsMic = useRef(false);
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -245,6 +248,7 @@ export function MentorScreens({
     recorderRef.current = new TurnAudioRecorder();
 
     return () => {
+      sessionVersion.current++;
       liveClientRef.current?.disconnect();
       recorderRef.current?.discard();
       ambientRef.current?.stop();
@@ -307,7 +311,11 @@ export function MentorScreens({
   useEffect(() => {
     const handleVisibility = () => {
       if (document.hidden && phaseRef.current === 'active') {
+        wantsMic.current = false;
         liveClientRef.current?.stopMicrophone();
+        recorderRef.current?.discard();
+        setRecordingFallback(false);
+        setMicMuted(true);
         playerRef.current?.stopReply();
         setMicCapturing(false);
       }
@@ -317,6 +325,9 @@ export function MentorScreens({
   }, []);
 
   const stopAllLiveResources = useCallback(() => {
+    connectingRef.current = false;
+    sessionVersion.current++;
+    wantsMic.current = false;
     liveConnectedRef.current = false;
     liveClientRef.current?.disconnect();
     liveClientRef.current = null;
@@ -397,6 +408,18 @@ export function MentorScreens({
     if (phase === 'active' && secondsLeft === 0) void transitionToReflection();
   }, [phase, secondsLeft, transitionToReflection]);
 
+  const startConversation = async () => {
+    if (!user.entitlement.active) {
+      onRequireSubscription('An active subscription is required to start a live Talk session.');
+      return;
+    }
+    const version = ++sessionVersion.current;
+    const granted = await canStartVoiceDirectly();
+    if (version !== sessionVersion.current || document.hidden || phaseRef.current !== phase) return;
+    if (granted) void startActiveSession('voice');
+    else setPhase('consent');
+  };
+
   const startActiveSession = async (mode: TalkInputMode) => {
     if (!user.entitlement.active) {
       onRequireSubscription('An active subscription is required to start a live Talk session.');
@@ -404,6 +427,8 @@ export function MentorScreens({
     }
 
     stopAllLiveResources();
+    const version = sessionVersion.current;
+    wantsMic.current = mode === 'voice';
     setPhase('active');
     setInputMode(mode);
     setSecondsLeft(SESSION_DURATION_SECONDS);
@@ -421,9 +446,11 @@ export function MentorScreens({
     }
 
     // Request signed short-lived Live Token and connect over /ws/live
+    connectingRef.current = true;
     setStatus('Connecting...');
     try {
       const issued = await api.requestLiveToken();
+      if (version !== sessionVersion.current) return;
       setSecondsLeft(issued.maxSessionSeconds || SESSION_DURATION_SECONDS);
 
       const player = playerRef.current!;
@@ -465,6 +492,7 @@ export function MentorScreens({
         onMicStateChange: (capturing) => {
           setMicCapturing(capturing);
           if (capturing) {
+            rememberVoiceAccess();
             setMentorAction('lean_in');
             setStatus((prev) => (prev === 'Speaking...' ? prev : 'Listening...'));
           } else {
@@ -495,8 +523,16 @@ export function MentorScreens({
       });
 
       liveClientRef.current = client;
-      await client.connect(issued, true);
+      await client.connect(issued);
+      if (version !== sessionVersion.current) return;
+      connectingRef.current = false;
+      if (wantsMic.current && !document.hidden) {
+        await client.startMicrophone();
+      }
     } catch (err) {
+      if (version !== sessionVersion.current) return;
+      connectingRef.current = false;
+      wantsMic.current = false;
       if (err instanceof ApiError && err.status === 402) {
         stopAllLiveResources();
         setPhase('home');
@@ -612,30 +648,47 @@ export function MentorScreens({
     }
   };
 
+  const resumeLiveMic = async () => {
+    const client = liveClientRef.current;
+    wantsMic.current = true;
+    setMicMuted(false);
+    if (!client || connectingRef.current || !liveConnectedRef.current) return;
+    try {
+      await client.startMicrophone();
+      if (client !== liveClientRef.current || !wantsMic.current || document.hidden) return;
+      client.setMicMuted(false);
+      setSessionError(null);
+    } catch (err) {
+      if (client !== liveClientRef.current || !wantsMic.current) return;
+      wantsMic.current = false;
+      setSessionError(err instanceof Error ? err.message : 'Microphone permission was not granted.');
+      setInputMode('keyboard');
+    }
+  };
+
   const handleToggleMode = async () => {
     if (inputMode === 'voice') {
+      wantsMic.current = false;
+      recorderRef.current?.discard();
+      setRecordingFallback(false);
+      setMicCapturing(false);
       liveClientRef.current?.setMicMuted(true);
       setMicMuted(true);
       setInputMode('keyboard');
       setStatus(isSpeakingAudio ? 'Speaking...' : 'Ready to talk');
     } else {
+      wantsMic.current = true;
       setInputMode('voice');
-      if (liveConnectedRef.current && liveClientRef.current) {
-        try {
-          if (!liveClientRef.current.isMicActive()) {
-            await liveClientRef.current.startMicrophone();
-          }
-          liveClientRef.current.setMicMuted(false);
-          setMicMuted(false);
-        } catch (err) {
-          setSessionError(
-            err instanceof Error ? err.message : 'Microphone permission was not granted.'
-          );
-          setInputMode('keyboard');
-        }
+      if (connectingRef.current || (liveConnectedRef.current && liveClientRef.current)) {
+        await resumeLiveMic();
       } else {
         try {
-          await recorderRef.current?.start();
+          const recorder = recorderRef.current;
+          if (!recorder) return;
+          await recorder.start();
+          if (!recorder.isRecording()) return;
+          rememberVoiceAccess();
+          setMicMuted(false);
           setRecordingFallback(true);
           setMicCapturing(true);
           setStatus('Listening...');
@@ -852,22 +905,24 @@ export function MentorScreens({
             </div>
 
             <div className="mt-3 space-y-2 sm:mt-5 sm:space-y-3">
-              <button
-                type="button"
-                onClick={() => {
-                  if (!user.entitlement.active) {
-                    onRequireSubscription(
-                      'Subscribe to start unlimited real-time Bible voice conversations.'
-                    );
-                    return;
-                  }
-                  setPhase('consent');
-                }}
-                className="btn-gold-gloss flex min-h-12 w-full sm:min-h-[54px] items-center justify-center gap-2.5 rounded-full px-6 text-base font-bold"
-              >
-                <MessageCircle className="h-5 w-5" />
-                <span>Start a conversation</span>
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void startConversation()}
+                  className="btn-gold-gloss flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 text-base font-bold sm:min-h-[54px]"
+                >
+                  <Mic className="h-5 w-5 shrink-0" />
+                  <span>Start a conversation</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Start with keyboard"
+                  onClick={() => void startActiveSession('keyboard')}
+                  className="btn-cream-outline flex w-12 shrink-0 items-center justify-center rounded-full sm:w-[54px]"
+                >
+                  <Keyboard className="h-5 w-5 text-[#3D4B26]" />
+                </button>
+              </div>
 
               <button
                 type="button"
@@ -936,7 +991,7 @@ export function MentorScreens({
             <div className="border-t border-[#EAE0C8] pt-2">
               <dt className="font-bold text-[#1D1810]">When recording starts and stops</dt>
               <dd className="mt-0.5 text-[#4A4030]">
-                Listening starts only after you continue. It stops when you mute, switch to typing, leave the app or end the session.
+                Once you allow access, starting a voice conversation turns on the mic. Listening stops when you mute, type, leave the app or end the session.
               </dd>
             </div>
             <div className="border-t border-[#EAE0C8] pt-2">
@@ -1248,13 +1303,17 @@ export function MentorScreens({
 
             <div className="session-actions flex flex-wrap items-center justify-center gap-1.5 sm:gap-3">
               {/* Mic mute */}
-              {inputMode === 'voice' && (
+              {inputMode === 'voice' && !recordingFallback && (
                 <button
                   type="button"
                   onClick={() => {
-                    const next = !micMuted;
-                    setMicMuted(next);
-                    liveClientRef.current?.setMicMuted(next);
+                    if (micMuted) {
+                      void resumeLiveMic();
+                    } else {
+                      wantsMic.current = false;
+                      setMicMuted(true);
+                      liveClientRef.current?.setMicMuted(true);
+                    }
                   }}
                   aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'}
                   className={`inline-flex h-11 min-w-[48px] items-center justify-center gap-2 rounded-full border px-4 text-xs font-bold transition-colors ${
@@ -1561,7 +1620,7 @@ export function MentorScreens({
 
                 <button
                   type="button"
-                  onClick={() => setPhase('consent')}
+                  onClick={() => void startConversation()}
                   className="btn-cream-outline flex min-h-12 sm:flex-1 items-center justify-center rounded-full px-5 text-sm font-bold"
                 >
                   Start another conversation

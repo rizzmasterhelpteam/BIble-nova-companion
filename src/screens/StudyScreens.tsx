@@ -274,8 +274,15 @@ export function StudyScreens({
     player.setMuted(!user.preferences.spokenReplies);
     playerRef.current = player;
     recorderRef.current = new TurnAudioRecorder();
+    const stopWhenHidden = () => {
+      if (!document.hidden) return;
+      recorderRef.current?.discard();
+      setIsRecording(false);
+    };
+    document.addEventListener('visibilitychange', stopWhenHidden);
 
     return () => {
+      document.removeEventListener('visibilitychange', stopWhenHidden);
       recorderRef.current?.discard();
       player.dispose();
     };
@@ -511,7 +518,10 @@ export function StudyScreens({
         URL.revokeObjectURL(recordedClip.previewUrl);
         setRecordedClip(null);
       }
-      await recorderRef.current?.start();
+      const recorder = recorderRef.current;
+      if (!recorder) return;
+      await recorder.start();
+      if (!recorder.isRecording()) return;
       setIsRecording(true);
       setMentorAction('lean_in');
     } catch (err) {

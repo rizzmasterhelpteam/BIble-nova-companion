@@ -77,6 +77,7 @@ export class GeminiLiveClient {
   private sourceNode: MediaStreamAudioSourceNode | null = null;
   private micMuted = false;
   private micCapturing = false;
+  private micRequest = 0;
   private disposed = false;
   private resumptionHandle: string | null = null;
 
@@ -85,7 +86,7 @@ export class GeminiLiveClient {
     private readonly callbacks: LiveClientCallbacks
   ) {}
 
-  async connect(target: LiveTokenResponse | string, startMicrophone: boolean): Promise<void> {
+  async connect(target: LiveTokenResponse | string): Promise<void> {
     this.disposed = false;
     this.player.finishStreamTurn();
     this.outputTranscriptBuffer = '';
@@ -102,9 +103,6 @@ export class GeminiLiveClient {
       await this.connectWsProxy(normalized.token);
     }
 
-    if (startMicrophone) {
-      await this.startMicrophone();
-    }
   }
 
   private async connectEphemeral(
@@ -427,11 +425,12 @@ export class GeminiLiveClient {
   }
 
   async startMicrophone(): Promise<void> {
-    if (this.micCapturing) return;
+    if (this.micCapturing || this.disposed || document.hidden) return;
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error('Microphone capture is not supported in this browser.');
     }
 
+    const request = ++this.micRequest;
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
@@ -440,8 +439,20 @@ export class GeminiLiveClient {
         channelCount: 1,
       },
     });
+    if (request !== this.micRequest || this.disposed || document.hidden) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
     this.micStream = stream;
+    try {
+      this.attachMicrophone(stream);
+    } catch (error) {
+      this.stopMicrophone();
+      throw error;
+    }
+  }
 
+  private attachMicrophone(stream: MediaStream): void {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -487,6 +498,7 @@ export class GeminiLiveClient {
   }
 
   setMicMuted(muted: boolean): void {
+    if (muted) this.micRequest++;
     this.micMuted = muted;
     if (this.micStream) {
       for (const track of this.micStream.getAudioTracks()) {
@@ -524,6 +536,7 @@ export class GeminiLiveClient {
   }
 
   stopMicrophone(): void {
+    this.micRequest++;
     this.micCapturing = false;
     this.callbacks.onMicStateChange(false);
     this.callbacks.onMicLevel(0);

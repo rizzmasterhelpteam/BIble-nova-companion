@@ -14,6 +14,7 @@ export class TurnAudioRecorder {
   private analyser: AnalyserNode | null = null;
   private dataArray: Float32Array<ArrayBuffer> | null = null;
   private recording = false;
+  private requestVersion = 0;
 
   static pickSupportedMimeType(): string {
     if (typeof MediaRecorder === 'undefined') return 'audio/webm';
@@ -39,6 +40,7 @@ export class TurnAudioRecorder {
       throw new Error('Voice recording is not supported in this browser.');
     }
 
+    const version = ++this.requestVersion;
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
@@ -46,7 +48,20 @@ export class TurnAudioRecorder {
         autoGainControl: true,
       },
     });
+    if (version !== this.requestVersion || document.hidden) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
     this.stream = stream;
+    try {
+      this.beginRecording(stream);
+    } catch (error) {
+      this.cleanupResources();
+      throw error;
+    }
+  }
+
+  private beginRecording(stream: MediaStream): void {
     this.chunks = [];
     this.startedAt = Date.now();
 
@@ -114,6 +129,7 @@ export class TurnAudioRecorder {
   }
 
   discard(): void {
+    this.requestVersion++;
     if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
       try {
         this.mediaRecorder.onstop = null;
